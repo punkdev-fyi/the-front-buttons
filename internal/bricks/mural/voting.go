@@ -56,11 +56,16 @@ type VotingParameters struct {
 	AnyoneCanEnd bool   `brick:"anyone_can_end" description:"Let anyone end the session, not only a facilitator."`
 }
 
-// ballot is what the keys know of a board's voting session: its ID, and
-// whether it still runs.
+// ballot is what the keys know of a board's voting session: its ID, whether
+// it still runs, and once it has ended, its top count.
 type ballot struct {
 	id   string
 	open bool
+	// top is the most votes any one item had, tallied just before the
+	// session ended, since Mural gives no results once it has; tallied
+	// reports whether that tally worked.
+	top     int
+	tallied bool
 }
 
 // ballots holds each board's session, shared by the voting keys made from
@@ -191,19 +196,23 @@ func (key voting) PressWithState(pressContext context.Context, _ brick.LiveState
 	session, found := key.known.get(key.muralID)
 
 	if found && session.open {
+		// Mural gives no results once a session has ended, so the top count
+		// is tallied first. A tally that fails does not stop the ending.
+		tally, tallyError := key.board.TallyVoting(pressContext, key.muralID, session.id)
+
 		endError := key.board.EndVoting(pressContext, key.muralID)
 		if endError != nil {
 			return votingFailed(endError)
 		}
 
-		key.known.set(key.muralID, ballot{id: session.id, open: false})
+		key.known.set(key.muralID, ballot{id: session.id, open: false, top: tally.Top, tallied: tallyError == nil})
 	} else {
 		sessionID, startError := key.board.StartVoting(pressContext, key.muralID, key.options)
 		if startError != nil {
 			return votingFailed(startError)
 		}
 
-		key.known.set(key.muralID, ballot{id: sessionID, open: true})
+		key.known.set(key.muralID, ballot{id: sessionID, open: true, top: 0, tallied: false})
 	}
 
 	wakeUp(key.wake)
@@ -225,17 +234,20 @@ func (key voting) read(readContext context.Context) (brick.LiveState, time.Durat
 		return state, 0
 	}
 
+	if !session.open {
+		state.Text = "Ended"
+		if session.tallied {
+			state.Text = fmt.Sprintf("Top %d", session.top)
+		}
+
+		return state, 0
+	}
+
 	tally, tallyError := key.board.TallyVoting(readContext, key.muralID, session.id)
 	if tallyError != nil {
 		state.ErrorReason = muralFailureCategory(tallyError)
 
 		return state, countdownRetry
-	}
-
-	if !session.open {
-		state.Text = fmt.Sprintf("Top %d", tally.Top)
-
-		return state, 0
 	}
 
 	state.Playing = true

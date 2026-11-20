@@ -71,8 +71,8 @@ func votingParameters(title string, votes int, anyoneCanEnd bool) *mural.VotingP
 }
 
 // TestVoting_PressStartsThenEnds: the first press starts a session with the
-// key's title and votes, Vote and three if left out; the next ends it; and
-// the one after starts another.
+// key's title and votes, Vote and three if left out; the next tallies it and
+// ends it; and the one after starts another.
 func TestVoting_PressStartsThenEnds(t *testing.T) {
 	t.Parallel()
 
@@ -88,6 +88,7 @@ func TestVoting_PressStartsThenEnds(t *testing.T) {
 
 	want := []string{
 		"vote " + boardID + ` "Vote" votes=3 anyone=false`,
+		"tally " + boardID + " session-1",
 		"end vote " + boardID,
 		"vote " + boardID + ` "Ideas" votes=5 anyone=true`,
 	}
@@ -121,12 +122,7 @@ func TestVoting_ShowsTheVotesThenTheTopCount(t *testing.T) {
 
 		fake.setTally(murals.VotingTally{Total: 1, Top: 1})
 
-		pressError := key.PressWithState(t.Context(), collected.last())
-		if pressError != nil {
-			t.Fatal(pressError)
-		}
-
-		synctest.Wait()
+		pressThenSettle(t, key, collected)
 
 		if state := collected.last(); state.Text != "1 vote" || !state.Playing {
 			t.Errorf("open: want 1 vote, running, got %+v", state)
@@ -140,6 +136,67 @@ func TestVoting_ShowsTheVotesThenTheTopCount(t *testing.T) {
 			t.Errorf("open later: want 7 votes, got %+v", state)
 		}
 
+		pressThenSettle(t, key, collected)
+
+		if state := collected.last(); state.Text != "Top 4" || state.Playing || state.ErrorReason != "" {
+			t.Errorf("ended: want Top 4 from the tally taken before ending, got %+v", state)
+		}
+
+		time.Sleep(time.Hour)
+		synctest.Wait()
+
+		requireTalliedThenEnded(t, fake)
+	})
+}
+
+// pressThenSettle presses a key with the state last shown, and waits for
+// what the press sets off to settle.
+func pressThenSettle(t *testing.T, key brick.LivePressable, collected *published) {
+	t.Helper()
+
+	pressError := key.PressWithState(t.Context(), collected.last())
+	if pressError != nil {
+		t.Fatal(pressError)
+	}
+
+	synctest.Wait()
+}
+
+// requireTalliedThenEnded fails unless the session was tallied just before
+// it ended, and never read after.
+func requireTalliedThenEnded(t *testing.T, fake *boardFake) {
+	t.Helper()
+
+	calls := fake.recorded()
+	if len(calls) < 2 || calls[len(calls)-1] != "end vote "+boardID ||
+		calls[len(calls)-2] != "tally "+boardID+" session-1" {
+		t.Errorf("want the tally read just before ending and not after, got %v", calls)
+	}
+}
+
+// TestVoting_EndsEvenWhenTheLastTallyFails: a tally that fails just before
+// ending does not stop the session ending; the key then shows Ended.
+func TestVoting_EndsEvenWhenTheLastTallyFails(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		fake := newBoardFake(nil, false)
+		key := votingKeys(t, fake, votingParameters("", 0, false))[0]
+		collected := watchKey(t, key)
+
+		synctest.Wait()
+
+		pressError := key.PressWithState(t.Context(), collected.last())
+		if pressError != nil {
+			t.Fatal(pressError)
+		}
+
+		synctest.Wait()
+
+		fake.mutex.Lock()
+		fake.voteEnded = true
+		fake.mutex.Unlock()
+
 		pressError = key.PressWithState(t.Context(), collected.last())
 		if pressError != nil {
 			t.Fatal(pressError)
@@ -147,8 +204,8 @@ func TestVoting_ShowsTheVotesThenTheTopCount(t *testing.T) {
 
 		synctest.Wait()
 
-		if state := collected.last(); state.Text != "Top 4" || state.Playing {
-			t.Errorf("ended: want Top 4, not running, got %+v", state)
+		if state := collected.last(); state.Text != "Ended" || state.ErrorReason != "" {
+			t.Errorf("want Ended, got %+v", state)
 		}
 	})
 }

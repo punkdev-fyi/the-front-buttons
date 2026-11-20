@@ -69,6 +69,10 @@ code since the previous tag, and which author gates were cleared at which commit
   someone new to Mural may not know how to make. The first press now makes
   the area, titled as the key says, at the board's top left corner, through
   Mural's widgets/area.
+- The voting key showed not_found once a session ended, since Mural gives no
+  results for an ended session. It now tallies the session just before ending
+  it and shows that top count, or Ended if the tally fails, without reading
+  the ended session again.
 - A sign in to Mural that failed said why on the page only. Each return from
   Mural now leaves a log line saying how it ended and whether Mural sent a
   code, never the code or state themselves.

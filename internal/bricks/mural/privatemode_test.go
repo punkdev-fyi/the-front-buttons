@@ -17,19 +17,20 @@ import (
 
 // boardFake records what the private mode key asks of Mural.
 type boardFake struct {
-	mutex    sync.Mutex
-	calls    []string
-	failure  error
-	active   bool
-	tally    murals.VotingTally
-	area     string
-	stickies int
+	mutex     sync.Mutex
+	calls     []string
+	failure   error
+	active    bool
+	tally     murals.VotingTally
+	area      string
+	stickies  int
+	voteEnded bool
 }
 
 func newBoardFake(failure error, active bool) *boardFake {
 	return &boardFake{
 		mutex: sync.Mutex{}, calls: nil, failure: failure, active: active, tally: murals.VotingTally{Total: 0, Top: 0},
-		area: "", stickies: 0,
+		area: "", stickies: 0, voteEnded: false,
 	}
 }
 
@@ -75,6 +76,7 @@ func (fake *boardFake) EndVoting(_ context.Context, muralID string) error {
 	defer fake.mutex.Unlock()
 
 	fake.calls = append(fake.calls, "end vote "+muralID)
+	fake.voteEnded = fake.failure == nil
 
 	return fake.failure
 }
@@ -84,6 +86,11 @@ func (fake *boardFake) TallyVoting(_ context.Context, muralID string, sessionID 
 	defer fake.mutex.Unlock()
 
 	fake.calls = append(fake.calls, "tally "+muralID+" "+sessionID)
+
+	// Mural gives no results for a session once it has ended.
+	if fake.voteEnded {
+		return murals.VotingTally{Total: 0, Top: 0}, fmt.Errorf("%w: VOTING_SESSION_NOT_FOUND", murals.ErrNotFound)
+	}
 
 	return fake.tally, fake.failure
 }
