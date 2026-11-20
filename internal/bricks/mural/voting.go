@@ -10,6 +10,7 @@ import (
 
 	"github.com/TheScottBot/the-front-buttons/internal/brick"
 	"github.com/TheScottBot/the-front-buttons/internal/murals"
+	"github.com/TheScottBot/the-front-buttons/internal/platform"
 	"github.com/TheScottBot/the-front-buttons/internal/render"
 )
 
@@ -24,6 +25,14 @@ const VotingKindName = "mural_voting"
 
 // votingIdentity names the live source a board's voting keys share.
 const votingIdentity = "mural_voting:"
+
+// votingClearPresses is the press of a quick run on an ended session that
+// forgets it: the third.
+const votingClearPresses = 3
+
+// openFailedCategory is what the voting key shows when the top item's link
+// would not open.
+const openFailedCategory = "open_failed"
 
 // votingRead is how often the key reads a running session's results.
 const votingRead = 10 * time.Second
@@ -65,8 +74,9 @@ type ballot struct {
 	// top is the most votes any one item had, tallied just before the
 	// session ended, since Mural gives no results once it has; tallied
 	// reports whether that tally worked.
-	top     int
-	tallied bool
+	top       int
+	topWidget string
+	tallied   bool
 }
 
 // ballots holds each board's session, shared by the voting keys made from
@@ -89,6 +99,13 @@ func (known *ballots) get(muralID string) (ballot, bool) {
 	return session, found
 }
 
+func (known *ballots) forget(muralID string) {
+	known.mutex.Lock()
+	defer known.mutex.Unlock()
+
+	delete(known.sessions, muralID)
+}
+
 func (known *ballots) set(muralID string, session ballot) {
 	known.mutex.Lock()
 	defer known.mutex.Unlock()
@@ -101,8 +118,9 @@ func registerVoting(registry *brick.Registry, shared *wakes, known *ballots) err
 	return brick.Register(registry, VotingKindName, func( //nolint:wrapcheck // Register already names the kind
 		parameters VotingParameters, ports brick.Ports,
 	) (any, error) {
-		if ports.MuralBoard == nil {
-			return nil, fmt.Errorf("%w: %s needs Mural's API", brick.ErrPortMissing, VotingKindName)
+		if ports.MuralBoard == nil || ports.URLOpener == nil {
+			return nil, fmt.Errorf("%w: %s needs Mural's API and a way to open links", brick.ErrPortMissing,
+				VotingKindName)
 		}
 
 		options := murals.VotingOptions{
@@ -122,8 +140,8 @@ func registerVoting(registry *brick.Registry, shared *wakes, known *ballots) err
 		muralID, _ := murals.BoardID(parameters.Link)
 
 		return voting{
-			muralID: muralID, board: ports.MuralBoard, options: options, known: known,
-			wake: shared.forSource(votingIdentity + muralID),
+			muralID: muralID, board: ports.MuralBoard, opener: ports.URLOpener, options: options, known: known,
+			wake: shared.forSource(votingIdentity + muralID), run: brick.NewPressRun(votingClearPresses),
 		}, nil
 	})
 }
@@ -132,9 +150,11 @@ func registerVoting(registry *brick.Registry, shared *wakes, known *ballots) err
 type voting struct {
 	muralID string
 	board   murals.Board
+	opener  platform.URLOpener
 	options murals.VotingOptions
 	known   *ballots
 	wake    chan struct{}
+	run     *brick.PressRun
 }
 
 // LiveIdentity is shared by every voting key for the board.
@@ -191,10 +211,31 @@ func (voting) DrawLive(state brick.LiveState, appearance *render.Appearance) {
 	}
 }
 
-// PressWithState ends the board's session while it runs, and otherwise starts
-// one, then has the watch read it at once.
+// PressCount counts presses towards clearing an ended session. Only presses
+// on an ended session count: the count is dropped whenever a session starts
+// or ends.
+func (key voting) PressCount(now time.Time) (render.PressCount, time.Time) {
+	return key.run.PressCount(now)
+}
+
+// PressWithState starts a session when there is none, ends it while it runs,
+// and once it has ended opens the board at the top item on a press, or
+// forgets the session on a quick triple press, so the key starts again. It
+// then has the watch read the session at once.
 func (key voting) PressWithState(pressContext context.Context, _ brick.LiveState) error {
 	session, found := key.known.get(key.muralID)
+
+	if found && !session.open {
+		return key.pressEnded(pressContext, session)
+	}
+
+	// A press while the key keeps quiet after clearing does nothing, so the
+	// taps of an overeager hand do not start a session at once.
+	if !found && key.run.Count(time.Now()) == 0 {
+		return nil
+	}
+
+	key.run.Forget()
 
 	if found && session.open {
 		// Mural gives no results once a session has ended, so the top count
@@ -206,14 +247,16 @@ func (key voting) PressWithState(pressContext context.Context, _ brick.LiveState
 			return votingFailed(endError)
 		}
 
-		key.known.set(key.muralID, ballot{id: session.id, open: false, top: tally.Top, tallied: tallyError == nil})
+		key.known.set(key.muralID, ballot{
+			id: session.id, open: false, top: tally.Top, topWidget: tally.TopWidget, tallied: tallyError == nil,
+		})
 	} else {
 		sessionID, startError := key.board.StartVoting(pressContext, key.muralID, key.options)
 		if startError != nil {
 			return votingFailed(startError)
 		}
 
-		key.known.set(key.muralID, ballot{id: sessionID, open: true, top: 0, tallied: false})
+		key.known.set(key.muralID, ballot{id: sessionID, open: true, top: 0, topWidget: "", tallied: false})
 	}
 
 	wakeUp(key.wake)
@@ -248,7 +291,7 @@ func (key voting) read(readContext context.Context) (brick.LiveState, time.Durat
 	if errors.Is(tallyError, murals.ErrAbsent) {
 		// Mural gives no results for an ended session, so this one was ended
 		// on the board, not with the key.
-		key.known.set(key.muralID, ballot{id: session.id, open: false, top: 0, tallied: false})
+		key.known.set(key.muralID, ballot{id: session.id, open: false, top: 0, topWidget: "", tallied: false})
 
 		state.Text = "Ended"
 
@@ -269,6 +312,32 @@ func (key voting) read(readContext context.Context) (brick.LiveState, time.Durat
 	}
 
 	return state, votingRead
+}
+
+// pressEnded opens the board at the top item on the first of a run of quick
+// presses, and forgets the session on the third, so the key starts again.
+func (key voting) pressEnded(pressContext context.Context, session ballot) error {
+	switch key.run.Count(time.Now()) {
+	case 1:
+		if session.topWidget == "" {
+			return nil
+		}
+
+		link, linkError := key.board.WidgetLink(pressContext, key.muralID, session.topWidget)
+		if linkError != nil {
+			return votingFailed(linkError)
+		}
+
+		openError := key.opener.OpenURL(pressContext, link)
+		if openError != nil {
+			return fmt.Errorf("opening the top item: %w", brick.Categorised(openFailedCategory, openError))
+		}
+	case votingClearPresses:
+		key.known.forget(key.muralID)
+		wakeUp(key.wake)
+	}
+
+	return nil
 }
 
 // votingFailed says why a press could not run the board's voting.

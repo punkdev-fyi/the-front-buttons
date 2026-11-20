@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -15,14 +16,49 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/render"
 )
 
-// votingKeys builds voting keys for the board over the fake, from one
-// registry, as the daemon does, so they share what they know of the session.
-func votingKeys(t *testing.T, fake murals.Board, parameters ...*mural.VotingParameters) []interface {
+// openerFake records the addresses a key opens.
+type openerFake struct {
+	mutex  sync.Mutex
+	opened []string
+}
+
+func (opener *openerFake) OpenURL(_ context.Context, address string) error {
+	opener.mutex.Lock()
+	defer opener.mutex.Unlock()
+
+	opener.opened = append(opener.opened, address)
+
+	return nil
+}
+
+func (opener *openerFake) addresses() []string {
+	opener.mutex.Lock()
+	defer opener.mutex.Unlock()
+
+	return append([]string(nil), opener.opened...)
+}
+
+// votingKey is a voting key as the daemon uses it.
+type votingKey interface {
 	brick.LiveSource
 	brick.LivePressable
 	brick.LiveDrawn
 	brick.DefaultLabelled
-} {
+	brick.PressCounter
+}
+
+// votingKeys builds voting keys for the board over the fake, from one
+// registry, as the daemon does, so they share what they know of the session.
+func votingKeys(t *testing.T, fake murals.Board, parameters ...*mural.VotingParameters) []votingKey {
+	t.Helper()
+
+	return votingKeysOpening(t, fake, &openerFake{mutex: sync.Mutex{}, opened: nil}, parameters...)
+}
+
+// votingKeysOpening is votingKeys whose keys open links through opener.
+func votingKeysOpening(
+	t *testing.T, fake murals.Board, opener *openerFake, parameters ...*mural.VotingParameters,
+) []votingKey {
 	t.Helper()
 
 	registry := brick.NewRegistry()
@@ -33,28 +69,17 @@ func votingKeys(t *testing.T, fake murals.Board, parameters ...*mural.VotingPara
 	}
 
 	kind, _ := registry.Kind(mural.VotingKindName)
-
-	keys := make([]interface {
-		brick.LiveSource
-		brick.LivePressable
-		brick.LiveDrawn
-		brick.DefaultLabelled
-	}, 0, len(parameters))
+	keys := make([]votingKey, 0, len(parameters))
 
 	for _, each := range parameters {
-		constructed, constructError := kind.Construct(each, brick.Ports{MuralBoard: fake})
+		constructed, constructError := kind.Construct(each, brick.Ports{MuralBoard: fake, URLOpener: opener})
 		if constructError != nil {
 			t.Fatal(constructError)
 		}
 
-		key, _ := constructed.(interface {
-			brick.LiveSource
-			brick.LivePressable
-			brick.LiveDrawn
-			brick.DefaultLabelled
-		})
+		key, _ := constructed.(votingKey)
 		if key == nil {
-			t.Fatal("want the voting key live, pressed with its state, drawn from it and labelled")
+			t.Fatal("want the voting key live, pressed with its state, drawn, labelled and counting presses")
 		}
 
 		keys = append(keys, key)
@@ -72,30 +97,55 @@ func votingParameters(title string, votes int, anyoneCanEnd bool) *mural.VotingP
 
 // TestVoting_PressStartsThenEnds: the first press starts a session with the
 // key's title and votes, Vote and three if left out; the next tallies it and
-// ends it; and the one after starts another.
+// ends it; and once a quick triple press has cleared it and the key has kept
+// quiet, the next press starts another.
 func TestVoting_PressStartsThenEnds(t *testing.T) {
 	t.Parallel()
 
-	fake := newBoardFake(nil, false)
-	keys := votingKeys(t, fake, votingParameters("", 0, false), votingParameters("Ideas", 5, true))
+	synctest.Test(t, func(t *testing.T) {
+		fake := newBoardFake(nil, false)
+		keys := votingKeys(t, fake, votingParameters("", 0, false), votingParameters("Ideas", 5, true))
+		collected := watchKey(t, keys[0])
 
-	for _, key := range []int{0, 0, 1} {
-		pressError := keys[key].PressWithState(t.Context(), nothingShown())
-		if pressError != nil {
-			t.Fatal(pressError)
+		synctest.Wait()
+		pressThenSettle(t, keys[0], collected)
+		pressThenSettle(t, keys[0], collected)
+		clearEndedVote(t, keys[1], collected)
+		pressThenSettle(t, keys[1], collected)
+
+		want := []string{
+			"vote " + boardID + ` "Vote" votes=3 anyone=false`,
+			"tally " + boardID + " session-1",
+			"end vote " + boardID,
+			"vote " + boardID + ` "Ideas" votes=5 anyone=true`,
 		}
+
+		var made []string
+
+		for _, call := range fake.recorded() {
+			if !strings.HasPrefix(call, "tally ") || len(made) == 1 {
+				made = append(made, call)
+			}
+		}
+
+		if fmt.Sprint(made) != fmt.Sprint(want) {
+			t.Errorf("want %v, got %v", want, fake.recorded())
+		}
+	})
+}
+
+// clearEndedVote clears an ended session with a quick triple press, then
+// waits out the quiet that follows.
+func clearEndedVote(t *testing.T, key votingKey, collected *published) {
+	t.Helper()
+
+	time.Sleep(time.Second)
+
+	for range 3 {
+		pressThenSettle(t, key, collected)
 	}
 
-	want := []string{
-		"vote " + boardID + ` "Vote" votes=3 anyone=false`,
-		"tally " + boardID + " session-1",
-		"end vote " + boardID,
-		"vote " + boardID + ` "Ideas" votes=5 anyone=true`,
-	}
-
-	if calls := fake.recorded(); fmt.Sprint(calls) != fmt.Sprint(want) {
-		t.Errorf("want %v, got %v", want, calls)
-	}
+	time.Sleep(2 * time.Second)
 }
 
 // TestVoting_ShowsTheVotesThenTheTopCount: while the session runs the key
@@ -120,7 +170,7 @@ func TestVoting_ShowsTheVotesThenTheTopCount(t *testing.T) {
 			t.Errorf("before a session: want nothing shown, got %+v", state)
 		}
 
-		fake.setTally(murals.VotingTally{Total: 1, Top: 1})
+		fake.setTally(murals.VotingTally{Total: 1, Top: 1, TopWidget: ""})
 
 		pressThenSettle(t, key, collected)
 
@@ -128,7 +178,7 @@ func TestVoting_ShowsTheVotesThenTheTopCount(t *testing.T) {
 			t.Errorf("open: want 1 vote, running, got %+v", state)
 		}
 
-		fake.setTally(murals.VotingTally{Total: 7, Top: 4})
+		fake.setTally(murals.VotingTally{Total: 7, Top: 4, TopWidget: ""})
 		time.Sleep(time.Minute)
 		synctest.Wait()
 
@@ -176,7 +226,8 @@ func requireTalliedThenEnded(t *testing.T, fake *boardFake) {
 
 // TestVoting_SeesASessionEndedOnTheBoard: a session ended on the board, not
 // with the key, gives no results, so the key shows Ended rather than the
-// votes it last read, and the next press starts a new session.
+// votes it last read, and once cleared the next press starts a new session
+// rather than ending one.
 func TestVoting_SeesASessionEndedOnTheBoard(t *testing.T) {
 	t.Parallel()
 
@@ -186,7 +237,7 @@ func TestVoting_SeesASessionEndedOnTheBoard(t *testing.T) {
 		collected := watchKey(t, key)
 
 		synctest.Wait()
-		fake.setTally(murals.VotingTally{Total: 1, Top: 1})
+		fake.setTally(murals.VotingTally{Total: 1, Top: 1, TopWidget: ""})
 		pressThenSettle(t, key, collected)
 
 		fake.mutex.Lock()
@@ -200,6 +251,7 @@ func TestVoting_SeesASessionEndedOnTheBoard(t *testing.T) {
 			t.Errorf("want Ended once the board ended it, got %+v", state)
 		}
 
+		clearEndedVote(t, key, collected)
 		pressThenSettle(t, key, collected)
 
 		starts, ends := 0, 0
@@ -215,6 +267,99 @@ func TestVoting_SeesASessionEndedOnTheBoard(t *testing.T) {
 
 		if starts != 2 || ends != 0 {
 			t.Errorf("want the next press to start a new session, not end one, got %v", fake.recorded())
+		}
+	})
+}
+
+// TestVoting_PressOnTheTopCountOpensTheTopItem: once a session has ended, a
+// press opens the board at the item with the most votes, and the dots count
+// towards clearing.
+func TestVoting_PressOnTheTopCountOpensTheTopItem(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		fake := newBoardFake(nil, false)
+		fake.setTally(murals.VotingTally{Total: 6, Top: 4, TopWidget: "w-1"})
+
+		opener := &openerFake{mutex: sync.Mutex{}, opened: nil}
+		key := votingKeysOpening(t, fake, opener, votingParameters("", 0, false))[0]
+		collected := watchKey(t, key)
+
+		synctest.Wait()
+		pressThenSettle(t, key, collected)
+
+		if count, _ := key.PressCount(time.Now()); count.Done != 0 {
+			t.Errorf("while open: want no dots, got %+v", count)
+		}
+
+		pressThenSettle(t, key, collected)
+		time.Sleep(time.Second)
+		pressThenSettle(t, key, collected)
+
+		want := "https://app.mural.co/t/team/m/team/1712345678901?wid=w-1"
+		if opened := opener.addresses(); fmt.Sprint(opened) != fmt.Sprint([]string{want}) {
+			t.Errorf("want the top item opened, got %v", opened)
+		}
+
+		if count, _ := key.PressCount(time.Now()); count.Done != 1 || count.Of != 3 {
+			t.Errorf("want one dot of three, got %+v", count)
+		}
+
+		if state := collected.last(); state.Text != "Top 4" {
+			t.Errorf("want Top 4 still shown, got %+v", state)
+		}
+	})
+}
+
+// TestVoting_TriplePressClearsBackToStart: three quick presses on the top
+// count forget the session, so the key shows its own Start vote again; a
+// press while it keeps quiet does nothing, and the next one after starts a
+// new session.
+func TestVoting_TriplePressClearsBackToStart(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		fake := newBoardFake(nil, false)
+		fake.setTally(murals.VotingTally{Total: 2, Top: 2, TopWidget: "w-1"})
+
+		opener := &openerFake{mutex: sync.Mutex{}, opened: nil}
+		key := votingKeysOpening(t, fake, opener, votingParameters("", 0, false))[0]
+		collected := watchKey(t, key)
+
+		synctest.Wait()
+		pressThenSettle(t, key, collected)
+		pressThenSettle(t, key, collected)
+		time.Sleep(time.Second)
+
+		for range 3 {
+			pressThenSettle(t, key, collected)
+			time.Sleep(100 * time.Millisecond)
+		}
+
+		if state := collected.last(); state.Text != "" || state.Playing {
+			t.Errorf("want the key back to its own Start vote, got %+v", state)
+		}
+
+		pressThenSettle(t, key, collected)
+
+		if state := collected.last(); state.Text != "" || state.Playing {
+			t.Errorf("a press while the key keeps quiet: want nothing started, got %+v", state)
+		}
+
+		time.Sleep(2 * time.Second)
+		pressThenSettle(t, key, collected)
+
+		starts := 0
+
+		for _, call := range fake.recorded() {
+			if call == "vote "+boardID+` "Vote" votes=3 anyone=false` {
+				starts++
+			}
+		}
+
+		if starts != 2 || len(opener.addresses()) != 1 {
+			t.Errorf("want one link opened and a second session only after the quiet, got %v and %v",
+				fake.recorded(), opener.addresses())
 		}
 	})
 }
@@ -383,8 +528,13 @@ func TestVoting_SharesOneWatchPerBoardAndNeedsMuralsAPI(t *testing.T) {
 
 	kind, _ := registry.Kind(mural.VotingKindName)
 
-	_, constructError := kind.Construct(votingParameters("", 0, false), brick.Ports{})
-	if !errors.Is(constructError, brick.ErrPortMissing) {
-		t.Errorf("want the port missing, got %v", constructError)
+	for name, ports := range map[string]brick.Ports{
+		"no board":  {URLOpener: &openerFake{mutex: sync.Mutex{}, opened: nil}},
+		"no opener": {MuralBoard: newBoardFake(nil, false)},
+	} {
+		_, constructError := kind.Construct(votingParameters("", 0, false), ports)
+		if !errors.Is(constructError, brick.ErrPortMissing) {
+			t.Errorf("%s: want the port missing, got %v", name, constructError)
+		}
 	}
 }

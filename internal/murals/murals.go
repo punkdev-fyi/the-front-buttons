@@ -58,23 +58,40 @@ type Timer interface {
 	ReadTimer(timerContext context.Context, muralID string) (TimerState, error)
 }
 
-// Board is the rest of a mural's facilitation, through Mural's API, for the
-// person signed in: starting and ending private mode, hiding who wrote what
-// or not, and reading whether it is on; starting a voting session, ending it,
-// and tallying its results; and finding an area by its title, counting the
-// sticky notes on the board or in an area, adding one to an area, and making
-// an area.
-type Board interface {
+// PrivateMode is a mural's private mode, through Mural's API: starting and
+// ending it, hiding who wrote what or not, and reading whether it is on.
+type PrivateMode interface {
 	StartPrivateMode(boardContext context.Context, muralID string, hideAuthors bool) error
 	EndPrivateMode(boardContext context.Context, muralID string) error
 	ReadPrivateMode(boardContext context.Context, muralID string) (bool, error)
+}
+
+// Voting is a mural's voting sessions, through Mural's API: starting one,
+// ending it, and tallying its results.
+type Voting interface {
 	StartVoting(boardContext context.Context, muralID string, options VotingOptions) (string, error)
 	EndVoting(boardContext context.Context, muralID string) error
 	TallyVoting(boardContext context.Context, muralID string, sessionID string) (VotingTally, error)
+}
+
+// Widgets is what is on a mural, through Mural's API: finding an area by its
+// title, counting the sticky notes on the board or in an area, adding one to
+// an area, making an area, and giving the link that opens the board at a
+// widget.
+type Widgets interface {
 	FindArea(boardContext context.Context, muralID string, title string) (string, error)
 	CountStickyNotes(boardContext context.Context, muralID string, areaID string) (int, error)
 	AddStickyNote(boardContext context.Context, muralID string, note StickyNote) error
 	CreateArea(boardContext context.Context, muralID string, title string) (string, error)
+	WidgetLink(boardContext context.Context, muralID string, widgetID string) (string, error)
+}
+
+// Board is the rest of a mural's facilitation, for the person signed in:
+// its private mode, its voting and its widgets.
+type Board interface {
+	PrivateMode
+	Voting
+	Widgets
 }
 
 // StickyNote is a sticky note to add: its plain text, the area it goes in,
@@ -95,10 +112,11 @@ type VotingOptions struct {
 }
 
 // VotingTally is a voting session's results in brief: the votes cast in all,
-// and the most any one widget has.
+// the most any one widget has, and that widget's ID, empty with no votes.
 type VotingTally struct {
-	Total int
-	Top   int
+	Total     int
+	Top       int
+	TopWidget string
 }
 
 // TimerState is a mural's timer as it is now: running or not, paused or not,

@@ -53,7 +53,8 @@ type votingStartAnswer struct {
 // the next page, empty on the last.
 type votingResultsAnswer struct {
 	Value []struct {
-		TotalVotes int `json:"totalVotes"`
+		WidgetID   string `json:"widgetId"`
+		TotalVotes int    `json:"totalVotes"`
 	} `json:"value"`
 	Next string `json:"next"`
 }
@@ -94,7 +95,7 @@ func (client *Client) TallyVoting(
 		return murals.VotingTally{}, fmt.Errorf("%w: not a voting session ID", murals.ErrNotFound)
 	}
 
-	tally := murals.VotingTally{Total: 0, Top: 0}
+	tally := murals.VotingTally{Total: 0, Top: 0, TopWidget: ""}
 	next := ""
 
 	for range resultsPagesMax {
@@ -119,7 +120,10 @@ func (client *Client) TallyVoting(
 
 		for _, result := range page.Value {
 			tally.Total += result.TotalVotes
-			tally.Top = max(tally.Top, result.TotalVotes)
+
+			if result.TotalVotes > tally.Top {
+				tally.Top, tally.TopWidget = result.TotalVotes, result.WidgetID
+			}
 		}
 
 		if page.Next == "" {

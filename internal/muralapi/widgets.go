@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -194,4 +195,46 @@ func (client *Client) CreateArea(boardContext context.Context, muralID string, t
 	}
 
 	return made.Value.ID, nil
+}
+
+// widgetPath is the address of one widget, under a mural's own.
+const widgetPath = "/widgets/"
+
+// widgetIDPattern is the shape of a widget's ID, as Mural gives it, checked
+// before it goes into an address.
+var widgetIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,128}$`)
+
+// widgetAnswer is one widget as Mural gives it: the link that opens the board
+// at it.
+type widgetAnswer struct {
+	Value struct {
+		ViewLink string `json:"viewLink"`
+	} `json:"value"`
+}
+
+// WidgetLink gives the link that opens a board at one of its widgets, as Mural
+// gives it, and only a link to Mural itself.
+func (client *Client) WidgetLink(boardContext context.Context, muralID string, widgetID string) (string, error) {
+	if !widgetIDPattern.MatchString(widgetID) {
+		return "", fmt.Errorf("%w: not a widget ID", murals.ErrNotFound)
+	}
+
+	answer, callError := client.call(boardContext, http.MethodGet, muralsPath+muralID+widgetPath+widgetID, muralID, nil)
+	if callError != nil {
+		return "", callError
+	}
+
+	var widget widgetAnswer
+
+	decodeError := json.Unmarshal(answer, &widget)
+	if decodeError != nil {
+		return "", fmt.Errorf("%w: the answer is not a widget", murals.ErrUnreachable)
+	}
+
+	link, parseError := url.Parse(widget.Value.ViewLink)
+	if parseError != nil || link.Scheme != "https" || link.Host != murals.Host {
+		return "", fmt.Errorf("%w: the widget's link is not Mural's", murals.ErrUnreachable)
+	}
+
+	return link.String(), nil
 }

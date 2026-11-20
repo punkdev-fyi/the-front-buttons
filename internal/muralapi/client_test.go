@@ -666,8 +666,8 @@ func TestClient_TalliesAVotingSessionsResults(t *testing.T) {
 	}
 
 	tally, tallyError := client.TallyVoting(t.Context(), "team.1712345678901", "1632235215717")
-	if tallyError != nil || tally != (murals.VotingTally{Total: 9, Top: 5}) {
-		t.Fatalf("want 9 votes, 5 the most, got %+v (%v)", tally, tallyError)
+	if tallyError != nil || tally != (murals.VotingTally{Total: 9, Top: 5, TopWidget: "b"}) {
+		t.Fatalf("want 9 votes, 5 the most, for b, got %+v (%v)", tally, tallyError)
 	}
 
 	results := "GET /api/public/v1/murals/team.1712345678901/voting-sessions/1632235215717/results"
@@ -836,6 +836,40 @@ func TestClient_CreatesAnArea(t *testing.T) {
 	_, garbledError := garbled.CreateArea(t.Context(), "team.1712345678901", "Parking lot")
 	if !errors.Is(garbledError, murals.ErrUnreachable) {
 		t.Errorf("want an answer with no area ID unreachable, got %v", garbledError)
+	}
+}
+
+// TestClient_GivesAWidgetsLink: a widget's link is the view link Mural gives
+// for it, opening the board at the widget; a link anywhere but Mural, or a
+// widget ID that is not one, is refused.
+func TestClient_GivesAWidgetsLink(t *testing.T) {
+	t.Parallel()
+
+	link := "https://app.mural.co/t/team/m/team/1712345678901?wid=0-9"
+	fake, client := newTimerFakeAnswering(t, `{"value":{"id":"0-9","type":"sticky note","viewLink":"`+link+`"}}`)
+
+	got, linkError := client.WidgetLink(t.Context(), "team.1712345678901", "0-9")
+	if linkError != nil || got != link {
+		t.Fatalf("want %s, got %q (%v)", link, got, linkError)
+	}
+
+	if want := "GET /api/public/v1/murals/team.1712345678901/widgets/0-9 Bearer access-1 "; fmt.Sprint(fake.requests) !=
+		fmt.Sprint([]string{want}) {
+		t.Errorf("want %s, got %v", want, fake.requests)
+	}
+
+	_, elsewhere := newTimerFakeAnswering(t, `{"value":{"id":"0-9","viewLink":"https://example.com/?wid=0-9"}}`)
+
+	_, elsewhereError := elsewhere.WidgetLink(t.Context(), "team.1712345678901", "0-9")
+	if !errors.Is(elsewhereError, murals.ErrUnreachable) {
+		t.Errorf("want a link off Mural refused, got %v", elsewhereError)
+	}
+
+	unsentFake, unsent := newTimerFakeAnswering(t, "")
+
+	_, unsentError := unsent.WidgetLink(t.Context(), "team.1712345678901", "../users")
+	if !errors.Is(unsentError, murals.ErrNotFound) || len(unsentFake.requests) != 0 {
+		t.Errorf("want a widget ID that is not one never sent, got %v", unsentError)
 	}
 }
 

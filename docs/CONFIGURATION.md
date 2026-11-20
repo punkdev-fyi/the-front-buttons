@@ -258,8 +258,10 @@ titled `title` (Vote if left out), with `votes` votes each (three if left out);
 tick `anyone_can_end` to let anyone end it, not only a facilitator. While it
 runs, the key turns green with a check box and shows the votes cast, read every
 ten seconds. The next press ends it, and the key then shows a trophy and the
-most votes any one item has, such as Top 4; a press after that starts a new
-session. Mural's API cannot say which session is running, so the key knows
+most votes any one item has, such as Top 4. A press on Top 4 opens the board
+at that item, in a new browser tab, and a quick triple press, counted with dots
+as Triple press to close is, clears the session, so the key says Start vote
+again and its next press starts a new session. Mural's API cannot say which session is running, so the key knows
 only the session it started, while the daemon runs: a session started on the
 board itself, or one left running when the daemon restarted, is not shown, and
 must be ended on the board. It needs the `murals:read` scope too.
