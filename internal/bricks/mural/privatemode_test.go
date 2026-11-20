@@ -30,7 +30,7 @@ type boardFake struct {
 func newBoardFake(failure error, active bool) *boardFake {
 	return &boardFake{
 		mutex: sync.Mutex{}, calls: nil, failure: failure, active: active,
-		tally: murals.VotingTally{Total: 0, Top: 0, TopWidget: ""},
+		tally: murals.VotingTally{Total: 0, Top: 0},
 		area:  "", stickies: 0, voteEnded: false,
 	}
 }
@@ -91,7 +91,7 @@ func (fake *boardFake) TallyVoting(_ context.Context, muralID string, sessionID 
 
 	// Mural gives no results for a session once it has ended.
 	if fake.voteEnded {
-		return murals.VotingTally{Total: 0, Top: 0, TopWidget: ""},
+		return murals.VotingTally{Total: 0, Top: 0},
 			fmt.Errorf("%w: %w: VOTING_SESSION_NOT_FOUND", murals.ErrNotFound, murals.ErrAbsent)
 	}
 
@@ -147,15 +147,6 @@ func (fake *boardFake) CreateArea(_ context.Context, muralID string, title strin
 	fake.area = "0-new"
 
 	return fake.area, nil
-}
-
-func (fake *boardFake) WidgetLink(_ context.Context, muralID string, widgetID string) (string, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-
-	fake.calls = append(fake.calls, "link "+muralID+" "+widgetID)
-
-	return "https://app.mural.co/t/team/m/team/1712345678901?wid=" + widgetID, fake.failure
 }
 
 func (fake *boardFake) setStickies(count int) {

@@ -76,14 +76,12 @@ type Voting interface {
 
 // Widgets is what is on a mural, through Mural's API: finding an area by its
 // title, counting the sticky notes on the board or in an area, adding one to
-// an area, making an area, and giving the link that opens the board at a
-// widget.
+// an area, and making an area.
 type Widgets interface {
 	FindArea(boardContext context.Context, muralID string, title string) (string, error)
 	CountStickyNotes(boardContext context.Context, muralID string, areaID string) (int, error)
 	AddStickyNote(boardContext context.Context, muralID string, note StickyNote) error
 	CreateArea(boardContext context.Context, muralID string, title string) (string, error)
-	WidgetLink(boardContext context.Context, muralID string, widgetID string) (string, error)
 }
 
 // Board is the rest of a mural's facilitation, for the person signed in:
@@ -112,11 +110,10 @@ type VotingOptions struct {
 }
 
 // VotingTally is a voting session's results in brief: the votes cast in all,
-// the most any one widget has, and that widget's ID, empty with no votes.
+// and the most any one widget has.
 type VotingTally struct {
-	Total     int
-	Top       int
-	TopWidget string
+	Total int
+	Top   int
 }
 
 // TimerState is a mural's timer as it is now: running or not, paused or not,

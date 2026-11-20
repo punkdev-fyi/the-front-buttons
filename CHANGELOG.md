@@ -31,11 +31,10 @@ code since the previous tag, and which author gates were cleared at which commit
   the most votes any one item has. The title, the votes each and whether
   anyone can end it are the key's to set. The keys remember the session they
   started while the daemon runs, since Mural's API cannot say which one runs.
-- Once a vote has ended, a press on the voting key's top count opens the board
-  at the item with the most votes, from the link Mural gives for it, and a
-  quick triple press clears the session so the key starts a new one. The run
-  of quick presses that quits an application is now `brick.PressRun`, shared
-  by both keys.
+- Once a vote has ended, a quick triple press on the voting key's top count
+  clears the session so the key starts a new one; a single press there
+  changes nothing. The run of quick presses that quits an application is now
+  `brick.PressRun`, shared by both keys.
 - `mural_sticky_count` shows how many sticky notes are on a board, or in the
   area its `area` names by title, counting every thirty seconds and at once
   after a press. An area the board does not have shows `no_area`.
