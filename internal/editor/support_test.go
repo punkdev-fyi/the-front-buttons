@@ -68,6 +68,28 @@ type editorHarness struct {
 	sessions    *editor.Sessions
 	mirror      *deckmirror.Mirror
 	mural       *muralConnectorFake
+	logs        *harnessLog
+}
+
+// harnessLog is the editor's log in a test, safe to read while it writes.
+type harnessLog struct {
+	mutex   sync.Mutex
+	written strings.Builder
+}
+
+func (log *harnessLog) Write(content []byte) (int, error) {
+	log.mutex.Lock()
+	defer log.mutex.Unlock()
+
+	return log.written.Write(content) //nolint:wrapcheck // a strings.Builder write cannot fail
+}
+
+// String is everything logged so far.
+func (log *harnessLog) String() string {
+	log.mutex.Lock()
+	defer log.mutex.Unlock()
+
+	return log.written.String()
 }
 
 // noIcons is an icon set with no icons; the editor's tests are not about icons.
@@ -168,6 +190,7 @@ func newHarnessFor(
 		sessions:    editor.NewSessions(testToken),
 		mirror:      deckmirror.New(harnessMirrorSubscribers),
 		mural:       &muralConnectorFake{mutex: sync.Mutex{}, codes: nil, redirects: nil, failure: nil},
+		logs:        &harnessLog{mutex: sync.Mutex{}, written: strings.Builder{}},
 	}
 
 	harness.handler = editor.NewHandler(harnessOptions(harness, store, registry, presetTable, grid, renderer,
@@ -205,9 +228,11 @@ func harnessOptions(
 		Platform:    shortcutPlatform,
 		Sessions:    harness.sessions,
 		Counters:    harness.counters,
-		Logger:      slog.New(slog.DiscardHandler),
-		Mirror:      harness.mirror,
-		Mural:       harness.mural,
+		Logger: slog.New(slog.NewJSONHandler(harness.logs, &slog.HandlerOptions{
+			AddSource: false, Level: slog.LevelDebug, ReplaceAttr: nil,
+		})),
+		Mirror: harness.mirror,
+		Mural:  harness.mural,
 	}
 }
 

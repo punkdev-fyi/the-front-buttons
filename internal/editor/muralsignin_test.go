@@ -2,6 +2,7 @@ package editor_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +14,9 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/murals"
 	"github.com/TheScottBot/the-front-buttons/internal/platform"
 )
+
+// codeField is the code Mural returns in its redirect.
+const codeField = "code"
 
 // The Mural sign in's routes and the secrets the tests set it up with.
 const (
@@ -75,6 +79,33 @@ func connectState(t *testing.T, harness *editorHarness) string {
 	return location.Query().Get(stateField)
 }
 
+// requireOnPage fails unless each text is on the page.
+func requireOnPage(t *testing.T, when string, page string, texts ...string) {
+	t.Helper()
+
+	for _, text := range texts {
+		if !strings.Contains(page, text) {
+			t.Errorf("%s: want %s", when, text)
+		}
+	}
+}
+
+// requireInOrder fails unless each text is on the page, after the one before.
+func requireInOrder(t *testing.T, page string, texts ...string) {
+	t.Helper()
+
+	previous := -1
+
+	for _, text := range texts {
+		at := strings.Index(page, text)
+		if at < 0 || at < previous {
+			t.Errorf("want %s on the page, after what comes before it", text)
+		}
+
+		previous = at
+	}
+}
+
 // requireStoredForMural fails unless each credential is stored as given,
 // bound to Mural.
 func requireStoredForMural(t *testing.T, harness *editorHarness, want map[string]string) {
@@ -100,20 +131,17 @@ func TestEditor_CredentialsSetUpMural(t *testing.T) {
 	harness := newHarness(t, nil)
 
 	before := harness.get(t, credentialsPath).Body.String()
-	for _, want := range []string{
+	requireOnPage(t, "before set up", before,
 		`<h2 id="mural-heading">Mural</h2>`,
 		"Not set up",
 		muralCallback,
 		`<form method="post" action="/credentials/mural">`,
 		`<input id="mural-client-secret" name="client_secret" type="password" required autocomplete="off"`,
-	} {
-		if !strings.Contains(before, want) {
-			t.Errorf("before set up: want %s", want)
-		}
-	}
+	)
 
-	if strings.Contains(before, `href="/mural/connect"`) {
-		t.Error("before set up: want nothing to connect")
+	if strings.Contains(before, `href="/mural/connect"`) ||
+		!strings.Contains(before, "Store the client ID and secret first") {
+		t.Error("before set up: want nothing to connect, and to be told to store them first")
 	}
 
 	response := harness.post(t, muralSetUpPath,
@@ -127,17 +155,19 @@ func TestEditor_CredentialsSetUpMural(t *testing.T) {
 	})
 
 	after := harness.get(t, "/credentials?saved=mural").Body.String()
-	for _, want := range []string{
+	requireOnPage(t, "after set up", after,
 		"Set up, not connected", `<a class="button" href="/mural/connect">Connect to Mural</a>`,
-	} {
-		if !strings.Contains(after, want) {
-			t.Errorf("after set up: want %s", want)
-		}
-	}
+	)
 
 	if strings.Contains(after, muralSecret) || strings.Contains(after, muralClientID) {
 		t.Error("want the client ID and secret never shown")
 	}
+
+	// The steps come in the order they are done: making the app, storing its
+	// client ID and secret, then connecting, so the button pressed last is
+	// below the form filled in first.
+	requireInOrder(t, after, "Make an app in Mural", `<form method="post" action="/credentials/mural">`,
+		`href="/mural/connect"`)
 }
 
 // TestEditor_RefusesAnIncompleteMuralSetUp: a blank client ID or secret is
@@ -172,7 +202,7 @@ func TestEditor_ConnectsToMuralThroughItsOwnPage(t *testing.T) {
 		t.Errorf("want a long random state, got %q", state)
 	}
 
-	callback := muralCallbackPath + "?" + url.Values{"code": {"code-1"}, stateField: {state}}.Encode()
+	callback := muralCallbackPath + "?" + url.Values{codeField: {"code-1"}, stateField: {state}}.Encode()
 
 	response := harness.rawGet(t, callback, withoutSession)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Connected to Mural") {
@@ -270,5 +300,52 @@ func TestSessions_MuralStatesAreUsedOnceAndRunOut(t *testing.T) {
 
 	if sessions.TakeState(stale) || sessions.TakeState("") {
 		t.Error("want a state older than ten minutes, or none, refused")
+	}
+}
+
+// TestEditor_LogsHowEachMuralSignInEnded: every return from Mural leaves one
+// log line saying how it ended (connected, no state, a state not recognised,
+// declined with Mural's code, or the code refused), and whether Mural sent a
+// code, so a sign in that fails can be told apart from the log. The state and
+// the code themselves are never logged.
+func TestEditor_LogsHowEachMuralSignInEnded(t *testing.T) {
+	t.Parallel()
+
+	harness := newHarness(t, nil)
+	callbackWith := func(values url.Values) {
+		harness.rawGet(t, muralCallbackPath+"?"+values.Encode(), withoutSession)
+	}
+
+	callbackWith(url.Values{codeField: {"code-secret-1"}})
+	callbackWith(url.Values{codeField: {"code-secret-2"}, stateField: {"state-made-up"}})
+	callbackWith(url.Values{"error": {"access_denied"}, stateField: {connectState(t, harness)}})
+	callbackWith(url.Values{codeField: {"code-secret-3"}, stateField: {connectState(t, harness)}})
+
+	// The state is minted before the fake starts refusing, since it refuses
+	// the address to Mural too.
+	refusedState := connectState(t, harness)
+
+	harness.mural.mutex.Lock()
+	harness.mural.failure = fmt.Errorf("wrapped: %w", murals.ErrRefused)
+	harness.mural.mutex.Unlock()
+
+	callbackWith(url.Values{codeField: {"code-secret-4"}, stateField: {refusedState}})
+
+	logged := harness.logs.String()
+
+	for _, want := range []string{
+		`"msg":"mural sign in","result":"no_state","code_sent":true`,
+		`"msg":"mural sign in","result":"state_not_recognised","code_sent":true`,
+		`"msg":"mural sign in","result":"declined","code_sent":false,"reason":"access_denied"`,
+		`"msg":"mural sign in","result":"connected","code_sent":true`,
+		`"msg":"mural sign in","result":"refused","code_sent":true`,
+	} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("want %s logged, got:\n%s", want, logged)
+		}
+	}
+
+	if strings.Contains(logged, "secret") || strings.Contains(logged, "made-up") {
+		t.Errorf("want no code or state logged, got:\n%s", logged)
 	}
 }

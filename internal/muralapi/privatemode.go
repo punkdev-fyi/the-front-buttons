@@ -3,6 +3,7 @@ package muralapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -49,6 +50,10 @@ func (client *Client) EndPrivateMode(boardContext context.Context, muralID strin
 // ReadPrivateMode reads whether private mode is on for a mural.
 func (client *Client) ReadPrivateMode(boardContext context.Context, muralID string) (bool, error) {
 	answer, callError := client.call(boardContext, http.MethodGet, muralsPath+muralID+privateModePath, muralID, nil)
+	if errors.Is(callError, errAbsent) {
+		return false, nil
+	}
+
 	if callError != nil {
 		return false, callError
 	}

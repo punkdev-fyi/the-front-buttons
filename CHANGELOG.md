@@ -56,6 +56,19 @@ code since the previous tag, and which author gates were cleared at which commit
   `murals:write`; a key that needs to read then shows not_connected, and the
   Mural app needs `murals:read` ticked before connecting again.
 
+### Fixed
+
+- The countdown and private mode keys showed not_found on a board with no
+  timer started or no private mode session, since Mural answers not found
+  for those; a not found for anything but the board itself now reads as
+  nothing running.
+- The editor's Mural section put Connect to Mural above the form it needs
+  filled in first. It is now three numbered steps in the order they are done,
+  and before the client ID and secret are stored it says to store them first.
+- A sign in to Mural that failed said why on the page only. Each return from
+  Mural now leaves a log line saying how it ended and whether Mural sent a
+  code, never the code or state themselves.
+
 ## 0.1.0 - 2026-11-20
 
 Built ahead of the hardware (deviation DV1). No author gate has been cleared.

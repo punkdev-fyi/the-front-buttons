@@ -3,6 +3,7 @@ package editor
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -149,8 +150,16 @@ func (pages *pageHandlers) muralCallback(writer http.ResponseWriter, request *ht
 	query := request.URL.Query()
 	view := muralCallbackView{baseView: pages.base("Mural", request, nil), Connected: false, Reason: ""}
 	view.Token = ""
+	codeSent := query.Get("code") != ""
 
 	if pages.options.Mural == nil || !pages.options.Sessions.TakeState(query.Get("state")) {
+		result := "state_not_recognised"
+		if query.Get("state") == "" {
+			result = "no_state"
+		}
+
+		pages.logSignIn(request, result, codeSent)
+
 		view.Reason = "this sign in was not started here, or has been used or has run out; " +
 			"start it again from the credentials page"
 		pages.render(writer, http.StatusBadRequest, "muralcallback.html", view)
@@ -164,6 +173,8 @@ func (pages *pageHandlers) muralCallback(writer http.ResponseWriter, request *ht
 			view.Reason = reason
 		}
 
+		pages.logSignIn(request, "declined", codeSent, "reason", view.Reason)
+
 		pages.render(writer, http.StatusOK, "muralcallback.html", view)
 
 		return
@@ -172,13 +183,44 @@ func (pages *pageHandlers) muralCallback(writer http.ResponseWriter, request *ht
 	connectError := pages.options.Mural.Connect(request.Context(), query.Get("code"), pages.muralCallbackURL())
 	if connectError != nil {
 		view.Reason = connectReason(connectError)
+		pages.logSignIn(request, connectResult(connectError), codeSent)
 		pages.render(writer, http.StatusOK, "muralcallback.html", view)
 
 		return
 	}
 
+	pages.logSignIn(request, "connected", codeSent)
+
 	view.Connected = true
 	pages.render(writer, http.StatusOK, "muralcallback.html", view)
+}
+
+// logSignIn logs how a return from Mural ended, and whether Mural sent a
+// code, so a sign in that fails can be told apart from the log. The state
+// and the code are never logged; reason is only ever Mural's checked error
+// code.
+func (pages *pageHandlers) logSignIn(request *http.Request, result string, codeSent bool, extra ...any) {
+	level := slog.LevelWarn
+	if result == "connected" {
+		level = slog.LevelInfo
+	}
+
+	pages.options.Logger.Log(request.Context(), level, "mural sign in",
+		append([]any{"result", result, "code_sent", codeSent}, extra...)...)
+}
+
+// connectResult names why trading the code failed, for the log.
+func connectResult(connectError error) string {
+	switch {
+	case errors.Is(connectError, murals.ErrNotSetUp):
+		return "not_set_up"
+	case errors.Is(connectError, murals.ErrRefused):
+		return "refused"
+	case errors.Is(connectError, platform.ErrCredentialHost):
+		return "credential_host"
+	default:
+		return "unreachable"
+	}
 }
 
 // connectReason says why trading the code failed, in words that name no

@@ -361,6 +361,7 @@ type timerMural struct {
 	refreshs int
 	answer   string
 	answers  []string
+	notFound string
 }
 
 func (fake *timerMural) serve(writer http.ResponseWriter, request *http.Request) {
@@ -398,7 +399,12 @@ func (fake *timerMural) serve(writer http.ResponseWriter, request *http.Request)
 
 	switch status {
 	case http.StatusNotFound:
-		_, _ = writer.Write([]byte(`{"code":"MURAL_NOT_FOUND","message":"Mural not found"}`))
+		notFound := fake.notFound
+		if notFound == "" {
+			notFound = `{"code":"MURAL_NOT_FOUND","message":"Mural not found"}`
+		}
+
+		_, _ = writer.Write([]byte(notFound))
 	case http.StatusForbidden:
 		_, _ = writer.Write([]byte(`{"code":"INVALID_SCOPE","message":"no"}`))
 	case http.StatusNoContent:
@@ -426,6 +432,7 @@ func newTimerFakeAnswering(t *testing.T, answer string, statuses ...int) (*timer
 
 	fake := &timerMural{
 		mutex: sync.Mutex{}, requests: nil, statuses: statuses, refreshs: 0, answer: answer, answers: nil,
+		notFound: "",
 	}
 	server := httptest.NewServer(http.HandlerFunc(fake.serve))
 	t.Cleanup(server.Close)
@@ -764,6 +771,30 @@ func TestClient_AddsAStickyNoteToAnArea(t *testing.T) {
 
 	if fmt.Sprint(fake.requests) != fmt.Sprint(want) {
 		t.Errorf("want %v, got %v", want, fake.requests)
+	}
+}
+
+// TestClient_ReadsNothingRunningAsIdle: Mural answers not found for a timer
+// never started, or no private mode session, though the board is there; that
+// reads as nothing running. A board Mural does not know is still not found.
+func TestClient_ReadsNothingRunningAsIdle(t *testing.T) {
+	t.Parallel()
+
+	fake, client := newTimerFakeAnswering(t, "", http.StatusNotFound, http.StatusNotFound)
+	fake.notFound = `{"code":"TIMER_NOT_FOUND","message":"Not found"}`
+
+	timer, timerError := client.ReadTimer(t.Context(), "team.1712345678901")
+	active, modeError := client.ReadPrivateMode(t.Context(), "team.1712345678901")
+
+	if timerError != nil || timer.Running || modeError != nil || active {
+		t.Errorf("want nothing running, got %+v (%v) and %v (%v)", timer, timerError, active, modeError)
+	}
+
+	_, board := newTimerFakeAnswering(t, "", http.StatusNotFound)
+
+	_, boardError := board.ReadTimer(t.Context(), "team.1712345678901")
+	if !errors.Is(boardError, murals.ErrNotFound) {
+		t.Errorf("want a board Mural does not know not found, got %v", boardError)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +24,15 @@ const (
 	timerStartPath = "/timer/start"
 	timerEndPath   = "/timer/end"
 )
+
+// muralNotFoundCode is Mural's code for a board it does not know, or the
+// person cannot reach. Any other not found names something on a board that is
+// there, such as a timer never started.
+const muralNotFoundCode = "MURAL_NOT_FOUND"
+
+// errAbsent marks a not found for something on a board that is there, which
+// reading a timer or private mode takes as nothing running.
+var errAbsent = errors.New("nothing of the kind is on the board")
 
 // invalidScopeCode is Mural's code for a sign in that was not given the scope
 // a request needs, as one made before the keys read boards is not: it is
@@ -93,6 +103,10 @@ func (client *Client) PauseTimer(timerContext context.Context, muralID string, p
 // time left, and paused when Mural gives the time it was paused.
 func (client *Client) ReadTimer(timerContext context.Context, muralID string) (murals.TimerState, error) {
 	answer, callError := client.call(timerContext, http.MethodGet, muralsPath+muralID+timerPath, muralID, nil)
+	if errors.Is(callError, errAbsent) {
+		return murals.TimerState{Running: false, Paused: false, Remaining: 0}, nil
+	}
+
 	if callError != nil {
 		return murals.TimerState{}, callError
 	}
@@ -225,12 +239,22 @@ func requestOutcome(status int, answer []byte) error {
 	case status == http.StatusForbidden && code == invalidScopeCode:
 		return fmt.Errorf("%w: %s; connect to Mural again", murals.ErrNotConnected, code)
 	case status == http.StatusNotFound:
-		return fmt.Errorf("%w: %s", murals.ErrNotFound, code)
+		return notFound(code)
 	case status >= http.StatusInternalServerError:
 		return fmt.Errorf("%w: %s", murals.ErrUnreachable, code)
 	default:
 		return fmt.Errorf("%w: %s", murals.ErrRefused, code)
 	}
+}
+
+// notFound reads a not found: the board itself when Mural's code says so,
+// and otherwise something on a board that is there.
+func notFound(code string) error {
+	if code == muralNotFoundCode {
+		return fmt.Errorf("%w: %s", murals.ErrNotFound, code)
+	}
+
+	return fmt.Errorf("%w: %w: %s", murals.ErrNotFound, errAbsent, code)
 }
 
 // isSuccess reports a status Mural answers a request it did with: 200, 201
