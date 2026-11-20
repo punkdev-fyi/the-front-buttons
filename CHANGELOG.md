@@ -65,6 +65,10 @@ code since the previous tag, and which author gates were cleared at which commit
 - The editor's Mural section put Connect to Mural above the form it needs
   filled in first. It is now three numbered steps in the order they are done,
   and before the client ID and secret are stored it says to store them first.
+- The parking lot key showed no_area on a board without its area, which
+  someone new to Mural may not know how to make. The first press now makes
+  the area, titled as the key says, at the board's top left corner, through
+  Mural's widgets/area.
 - A sign in to Mural that failed said why on the page only. Each return from
   Mural now leaves a log line saying how it ended and whether Mural sent a
   code, never the code or state themselves.

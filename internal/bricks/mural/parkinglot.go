@@ -13,9 +13,10 @@ import (
 
 // The parking lot key, mural_parking_lot, puts the text on the clipboard on a
 // sticky note in one area of a board, named by its title, such as a parking
-// lot for questions to come back to. Each note goes in the next free place of
-// a grid five notes wide, after the notes already in the area, so notes added
-// from the deck do not pile on one another.
+// lot for questions to come back to. A board with no area of that title gets
+// one on the first press. Each note goes in the next free place of a grid five
+// notes wide, after the notes already in the area, so notes added from the
+// deck do not pile on one another.
 
 // ParkingLotKindName is the parking lot key's name in configuration.
 const ParkingLotKindName = "mural_parking_lot"
@@ -106,10 +107,15 @@ func (key parkingLot) Press(pressContext context.Context) error {
 	return nil
 }
 
-// add finds the area, counts the notes in it, and adds the text as a note in
-// the next free place of the grid.
+// add finds the area, making it at the board's top left corner when the board
+// has none of its title, counts the notes in it, and adds the text as a note
+// in the next free place of the grid.
 func (key parkingLot) add(addContext context.Context, text string) error {
 	areaID, findError := key.board.FindArea(addContext, key.muralID, key.area)
+	if errors.Is(findError, murals.ErrNoArea) {
+		areaID, findError = key.board.CreateArea(addContext, key.muralID, key.area)
+	}
+
 	if findError != nil {
 		return findError //nolint:wrapcheck // the press shows its category
 	}

@@ -59,7 +59,8 @@ type Timer interface {
 // person signed in: starting and ending private mode, hiding who wrote what
 // or not, and reading whether it is on; starting a voting session, ending it,
 // and tallying its results; and finding an area by its title, counting the
-// sticky notes on the board or in an area, and adding one to an area.
+// sticky notes on the board or in an area, adding one to an area, and making
+// an area.
 type Board interface {
 	StartPrivateMode(boardContext context.Context, muralID string, hideAuthors bool) error
 	EndPrivateMode(boardContext context.Context, muralID string) error
@@ -70,6 +71,7 @@ type Board interface {
 	FindArea(boardContext context.Context, muralID string, title string) (string, error)
 	CountStickyNotes(boardContext context.Context, muralID string, areaID string) (int, error)
 	AddStickyNote(boardContext context.Context, muralID string, note StickyNote) error
+	CreateArea(boardContext context.Context, muralID string, title string) (string, error)
 }
 
 // StickyNote is a sticky note to add: its plain text, the area it goes in,

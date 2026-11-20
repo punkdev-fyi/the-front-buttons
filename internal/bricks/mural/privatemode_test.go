@@ -124,6 +124,21 @@ func (fake *boardFake) AddStickyNote(_ context.Context, muralID string, note mur
 	return fake.failure
 }
 
+func (fake *boardFake) CreateArea(_ context.Context, muralID string, title string) (string, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	fake.calls = append(fake.calls, fmt.Sprintf("create %s %q", muralID, title))
+
+	if fake.failure != nil {
+		return "", fake.failure
+	}
+
+	fake.area = "0-new"
+
+	return fake.area, nil
+}
+
 func (fake *boardFake) setStickies(count int) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()

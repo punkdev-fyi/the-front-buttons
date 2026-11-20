@@ -150,3 +150,48 @@ func (client *Client) AddStickyNote(boardContext context.Context, muralID string
 
 	return callError
 }
+
+// areaPath is the address areas are made at, under a mural's own, as Mural
+// documents it.
+const areaPath = "/widgets/area"
+
+// A made area's place and size: the board's top left corner, which the person
+// can move it from, and room for five rows of five notes.
+const (
+	madeAreaSide = 790
+)
+
+// areaBody is an area as making it posts it.
+type areaBody struct {
+	Title  string `json:"title"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+// areaAnswer is the area Mural made.
+type areaAnswer struct {
+	Value struct {
+		ID string `json:"id"`
+	} `json:"value"`
+}
+
+// CreateArea makes an area with a title at the board's top left corner and
+// gives back its ID.
+func (client *Client) CreateArea(boardContext context.Context, muralID string, title string) (string, error) {
+	answer, callError := client.call(boardContext, http.MethodPost, muralsPath+muralID+areaPath, muralID,
+		areaBody{Title: strings.TrimSpace(title), X: 0, Y: 0, Width: madeAreaSide, Height: madeAreaSide})
+	if callError != nil {
+		return "", callError
+	}
+
+	var made areaAnswer
+
+	decodeError := json.Unmarshal(answer, &made)
+	if decodeError != nil || made.Value.ID == "" {
+		return "", fmt.Errorf("%w: the answer is not an area", murals.ErrUnreachable)
+	}
+
+	return made.Value.ID, nil
+}

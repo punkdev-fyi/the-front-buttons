@@ -277,8 +277,10 @@ grid five notes wide, after the notes already in the area, so notes added from
 the deck do not pile up. The key reads the clipboard when it is pressed, and
 only then; the text goes to the board, where everyone who can see it can read
 it. A clipboard with no text, or only spaces, shows clipboard_empty, and one
-that cannot be read clipboard_failed; an area the board does not have shows
-no_area. It needs the `murals:read` scope too.
+that cannot be read clipboard_failed. A board with no area of that title gets
+one on the first press, at the board's top left corner, titled as `area` says;
+move it wherever suits, since the key finds it by its title. It needs the
+`murals:read` scope too.
 
 ```yaml
       - row: 2

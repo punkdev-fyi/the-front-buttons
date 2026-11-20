@@ -798,6 +798,36 @@ func TestClient_ReadsNothingRunningAsIdle(t *testing.T) {
 	}
 }
 
+// TestClient_CreatesAnArea: creating posts the area's title, place and size,
+// as Mural documents, and gives back its ID.
+func TestClient_CreatesAnArea(t *testing.T) {
+	t.Parallel()
+
+	fake, client := newTimerFakeAnswering(t, `{"value":{"id":"0-7","type":"area","title":"Parking lot"}}`,
+		http.StatusCreated)
+
+	areaID, createError := client.CreateArea(t.Context(), "team.1712345678901", "Parking lot")
+	if createError != nil || areaID != "0-7" {
+		t.Fatalf("want the area 0-7, got %q (%v)", areaID, createError)
+	}
+
+	want := []string{
+		`POST /api/public/v1/murals/team.1712345678901/widgets/area Bearer access-1 ` +
+			`{"title":"Parking lot","x":0,"y":0,"width":790,"height":790}`,
+	}
+
+	if fmt.Sprint(fake.requests) != fmt.Sprint(want) {
+		t.Errorf("want %v, got %v", want, fake.requests)
+	}
+
+	_, garbled := newTimerFakeAnswering(t, `{"value":{}}`, http.StatusCreated)
+
+	_, garbledError := garbled.CreateArea(t.Context(), "team.1712345678901", "Parking lot")
+	if !errors.Is(garbledError, murals.ErrUnreachable) {
+		t.Errorf("want an answer with no area ID unreachable, got %v", garbledError)
+	}
+}
+
 // TestClient_SaysWhyMuralRefusedTheTimer: no such mural is not found, a
 // refusal is refused by Mural's code, a sign in without the scope a request
 // needs must sign in again, and a mural ID that is not one is never sent.

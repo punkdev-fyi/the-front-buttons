@@ -25,10 +25,11 @@ func (fake clipboardFake) ReadClipboard(_ context.Context) (string, error) {
 	return fake.text, fake.failure
 }
 
-// parkingLotKey builds a parking lot key for the board's area over the fakes.
+// parkingLotKey builds a parking lot key for the board's Parking lot area over
+// the fakes.
 //
 //nolint:ireturn // keys are built as the interfaces the daemon uses them through
-func parkingLotKey(t *testing.T, board *boardFake, clipboard platform.ClipboardReader, area string) brick.Pressable {
+func parkingLotKey(t *testing.T, board *boardFake, clipboard platform.ClipboardReader) brick.Pressable {
 	t.Helper()
 
 	registry := brick.NewRegistry()
@@ -41,7 +42,7 @@ func parkingLotKey(t *testing.T, board *boardFake, clipboard platform.ClipboardR
 	kind, _ := registry.Kind(mural.ParkingLotKindName)
 
 	constructed, constructError := kind.Construct(
-		&mural.ParkingLotParameters{Appearance: noAppearance(), Link: boardLink, Area: area},
+		&mural.ParkingLotParameters{Appearance: noAppearance(), Link: boardLink, Area: "Parking lot"},
 		brick.Ports{MuralBoard: board, ClipboardReader: clipboard})
 	if constructError != nil {
 		t.Fatal(constructError)
@@ -73,7 +74,7 @@ func TestParkingLot_PutsTheClipboardOnASticky(t *testing.T) {
 		board.area = parkingAreaID
 		board.setStickies(test.already)
 
-		pressError := parkingLotKey(t, board, clipboardFake{text: "  Ask legal first \n", failure: nil}, "Parking lot").
+		pressError := parkingLotKey(t, board, clipboardFake{text: "  Ask legal first \n", failure: nil}).
 			Press(t.Context())
 		if pressError != nil {
 			t.Fatal(pressError)
@@ -87,10 +88,34 @@ func TestParkingLot_PutsTheClipboardOnASticky(t *testing.T) {
 	}
 }
 
+// TestParkingLot_MakesItsAreaWhenTheBoardHasNone: with no area of its title on
+// the board, the first press makes one, then adds the note at its first
+// place.
+func TestParkingLot_MakesItsAreaWhenTheBoardHasNone(t *testing.T) {
+	t.Parallel()
+
+	board := newBoardFake(nil, false)
+
+	pressError := parkingLotKey(t, board, clipboardFake{text: "idea", failure: nil}).Press(t.Context())
+	if pressError != nil {
+		t.Fatal(pressError)
+	}
+
+	want := []string{
+		"find " + boardID + ` "Parking lot"`,
+		"create " + boardID + ` "Parking lot"`,
+		"count " + boardID + ` "0-new"`,
+		"add " + boardID + ` "idea" in 0-new at 20,20`,
+	}
+
+	if calls := board.recorded(); fmt.Sprint(calls) != fmt.Sprint(want) {
+		t.Errorf("want %v, got %v", want, calls)
+	}
+}
+
 // TestParkingLot_SaysWhyItAddedNothing: an empty clipboard, or one holding
 // only spaces, shows clipboard_empty; a clipboard that cannot be read shows
-// clipboard_failed; a missing area shows no_area; and Mural's refusals show
-// why. None adds a note.
+// clipboard_failed; and Mural's refusals show why. None adds a note.
 func TestParkingLot_SaysWhyItAddedNothing(t *testing.T) {
 	t.Parallel()
 
@@ -104,7 +129,6 @@ func TestParkingLot_SaysWhyItAddedNothing(t *testing.T) {
 		{"empty", clipboardFake{text: "", failure: platform.ErrClipboardEmpty}, parkingAreaID, nil, "clipboard_empty"},
 		{"spaces", clipboardFake{text: " \n\t", failure: nil}, parkingAreaID, nil, "clipboard_empty"},
 		{"unreadable", clipboardFake{text: "", failure: errUnreadable}, parkingAreaID, nil, "clipboard_failed"},
-		{"no area", clipboardFake{text: "idea", failure: nil}, "", nil, "no_area"},
 		{
 			"refused",
 			clipboardFake{text: "idea", failure: nil},
@@ -115,7 +139,7 @@ func TestParkingLot_SaysWhyItAddedNothing(t *testing.T) {
 		board := newBoardFake(test.failure, false)
 		board.area = test.area
 
-		failure := parkingLotKey(t, board, test.clipboard, "Parking lot").Press(t.Context())
+		failure := parkingLotKey(t, board, test.clipboard).Press(t.Context())
 		if category := brick.ReasonCategoryOf(failure); category != test.want {
 			t.Errorf("%s: want %q, got %q", test.name, test.want, category)
 		}
@@ -134,7 +158,7 @@ func TestParkingLot_SaysWhyItAddedNothing(t *testing.T) {
 func TestParkingLot_SaysWhatItDoesAndNeedsItsPorts(t *testing.T) {
 	t.Parallel()
 
-	key := parkingLotKey(t, newBoardFake(nil, false), clipboardFake{text: "", failure: nil}, "Parking lot")
+	key := parkingLotKey(t, newBoardFake(nil, false), clipboardFake{text: "", failure: nil})
 
 	if labelled, _ := key.(brick.DefaultLabelled); labelled == nil || labelled.DefaultLabel() != "Park it" {
 		t.Error("want Park it as the default label")
