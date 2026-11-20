@@ -67,6 +67,7 @@ func (fake *boardFake) StartVoting(_ context.Context, muralID string, options mu
 
 	fake.calls = append(fake.calls, fmt.Sprintf("vote %s %q votes=%d anyone=%v", muralID, options.Title,
 		options.Votes, options.AnyoneCanEnd))
+	fake.voteEnded = false
 
 	return "session-1", fake.failure
 }
@@ -89,7 +90,8 @@ func (fake *boardFake) TallyVoting(_ context.Context, muralID string, sessionID 
 
 	// Mural gives no results for a session once it has ended.
 	if fake.voteEnded {
-		return murals.VotingTally{Total: 0, Top: 0}, fmt.Errorf("%w: VOTING_SESSION_NOT_FOUND", murals.ErrNotFound)
+		return murals.VotingTally{Total: 0, Top: 0},
+			fmt.Errorf("%w: %w: VOTING_SESSION_NOT_FOUND", murals.ErrNotFound, murals.ErrAbsent)
 	}
 
 	return fake.tally, fake.failure

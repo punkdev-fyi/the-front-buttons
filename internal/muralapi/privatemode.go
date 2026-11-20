@@ -50,7 +50,7 @@ func (client *Client) EndPrivateMode(boardContext context.Context, muralID strin
 // ReadPrivateMode reads whether private mode is on for a mural.
 func (client *Client) ReadPrivateMode(boardContext context.Context, muralID string) (bool, error) {
 	answer, callError := client.call(boardContext, http.MethodGet, muralsPath+muralID+privateModePath, muralID, nil)
-	if errors.Is(callError, errAbsent) {
+	if errors.Is(callError, murals.ErrAbsent) {
 		return false, nil
 	}
 

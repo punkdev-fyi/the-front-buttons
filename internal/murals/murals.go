@@ -40,6 +40,9 @@ var (
 	// ErrUnreachable reports Mural not reached, or not answering as it
 	// should.
 	ErrUnreachable = errors.New("mural could not be reached")
+	// ErrAbsent marks a not found for something on a board that is there,
+	// such as a timer never started or a voting session that has ended.
+	ErrAbsent = errors.New("nothing of the kind is on the board")
 	// ErrNoArea reports a board with no area of the title asked for.
 	ErrNoArea = errors.New("the board has no such area")
 )

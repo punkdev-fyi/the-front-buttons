@@ -77,6 +77,12 @@ code since the previous tag, and which author gates were cleared at which commit
   and gave its one minute warning. Posts with nothing to send, which stop the
   timer and end private mode and voting, sent no body and no content type;
   they now send an empty JSON object. Not yet confirmed against a real board.
+- A vote ended on the board, not with the key, left the voting key green
+  with its last count, and its next press tried to end it again. Mural gives
+  no results for an ended session, so the key now takes that as ended
+  elsewhere, shows Ended, and starts a new session on the next press.
+  `murals.ErrAbsent` marks a not found for something on a board that is
+  there.
 - A sign in to Mural that failed said why on the page only. Each return from
   Mural now leaves a log line saying how it ended and whether Mural sent a
   code, never the code or state themselves.

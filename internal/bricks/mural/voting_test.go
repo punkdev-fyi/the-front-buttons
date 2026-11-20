@@ -174,6 +174,51 @@ func requireTalliedThenEnded(t *testing.T, fake *boardFake) {
 	}
 }
 
+// TestVoting_SeesASessionEndedOnTheBoard: a session ended on the board, not
+// with the key, gives no results, so the key shows Ended rather than the
+// votes it last read, and the next press starts a new session.
+func TestVoting_SeesASessionEndedOnTheBoard(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		fake := newBoardFake(nil, false)
+		key := votingKeys(t, fake, votingParameters("", 0, false))[0]
+		collected := watchKey(t, key)
+
+		synctest.Wait()
+		fake.setTally(murals.VotingTally{Total: 1, Top: 1})
+		pressThenSettle(t, key, collected)
+
+		fake.mutex.Lock()
+		fake.voteEnded = true
+		fake.mutex.Unlock()
+
+		time.Sleep(time.Minute)
+		synctest.Wait()
+
+		if state := collected.last(); state.Text != "Ended" || state.Playing || state.ErrorReason != "" {
+			t.Errorf("want Ended once the board ended it, got %+v", state)
+		}
+
+		pressThenSettle(t, key, collected)
+
+		starts, ends := 0, 0
+
+		for _, call := range fake.recorded() {
+			switch call {
+			case "vote " + boardID + ` "Vote" votes=3 anyone=false`:
+				starts++
+			case "end vote " + boardID:
+				ends++
+			}
+		}
+
+		if starts != 2 || ends != 0 {
+			t.Errorf("want the next press to start a new session, not end one, got %v", fake.recorded())
+		}
+	})
+}
+
 // TestVoting_EndsEvenWhenTheLastTallyFails: a tally that fails just before
 // ending does not stop the session ending; the key then shows Ended.
 func TestVoting_EndsEvenWhenTheLastTallyFails(t *testing.T) {

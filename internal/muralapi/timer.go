@@ -33,10 +33,6 @@ const emptyJSONObject = "{}"
 // there, such as a timer never started.
 const muralNotFoundCode = "MURAL_NOT_FOUND"
 
-// errAbsent marks a not found for something on a board that is there, which
-// reading a timer or private mode takes as nothing running.
-var errAbsent = errors.New("nothing of the kind is on the board")
-
 // invalidScopeCode is Mural's code for a sign in that was not given the scope
 // a request needs, as one made before the keys read boards is not: it is
 // mended by signing in again.
@@ -106,7 +102,7 @@ func (client *Client) PauseTimer(timerContext context.Context, muralID string, p
 // time left, and paused when Mural gives the time it was paused.
 func (client *Client) ReadTimer(timerContext context.Context, muralID string) (murals.TimerState, error) {
 	answer, callError := client.call(timerContext, http.MethodGet, muralsPath+muralID+timerPath, muralID, nil)
-	if errors.Is(callError, errAbsent) {
+	if errors.Is(callError, murals.ErrAbsent) {
 		return murals.TimerState{Running: false, Paused: false, Remaining: 0}, nil
 	}
 
@@ -272,7 +268,7 @@ func notFound(code string) error {
 		return fmt.Errorf("%w: %s", murals.ErrNotFound, code)
 	}
 
-	return fmt.Errorf("%w: %w: %s", murals.ErrNotFound, errAbsent, code)
+	return fmt.Errorf("%w: %w: %s", murals.ErrNotFound, murals.ErrAbsent, code)
 }
 
 // isSuccess reports a status Mural answers a request it did with: 200, 201

@@ -2,6 +2,7 @@ package mural
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image/color"
 	"sync"
@@ -244,6 +245,16 @@ func (key voting) read(readContext context.Context) (brick.LiveState, time.Durat
 	}
 
 	tally, tallyError := key.board.TallyVoting(readContext, key.muralID, session.id)
+	if errors.Is(tallyError, murals.ErrAbsent) {
+		// Mural gives no results for an ended session, so this one was ended
+		// on the board, not with the key.
+		key.known.set(key.muralID, ballot{id: session.id, open: false, top: 0, tallied: false})
+
+		state.Text = "Ended"
+
+		return state, 0
+	}
+
 	if tallyError != nil {
 		state.ErrorReason = muralFailureCategory(tallyError)
 
