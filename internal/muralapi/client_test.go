@@ -380,15 +380,7 @@ func (fake *timerMural) serve(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 
-	body, _ := io.ReadAll(request.Body)
-
-	path := request.URL.Path
-	if request.URL.RawQuery != "" {
-		path += "?" + request.URL.RawQuery
-	}
-
-	fake.requests = append(fake.requests,
-		request.Method+" "+path+" "+request.Header.Get("Authorization")+" "+string(body))
+	fake.requests = append(fake.requests, describeRequest(request))
 
 	status := http.StatusOK
 	if len(fake.statuses) > 0 {
@@ -416,6 +408,24 @@ func (fake *timerMural) serve(writer http.ResponseWriter, request *http.Request)
 
 		_, _ = writer.Write([]byte(answer))
 	}
+}
+
+// describeRequest is how the fake records a request: its method, address
+// with any query, token and body, marking a post that is not JSON.
+func describeRequest(request *http.Request) string {
+	body, _ := io.ReadAll(request.Body)
+
+	path := request.URL.Path
+	if request.URL.RawQuery != "" {
+		path += "?" + request.URL.RawQuery
+	}
+
+	sent := string(body)
+	if request.Method == http.MethodPost && request.Header.Get("Content-Type") != "application/json" {
+		sent += " (not JSON)"
+	}
+
+	return request.Method + " " + path + " " + request.Header.Get("Authorization") + " " + sent
 }
 
 // newTimerFake starts a Mural answering timer requests with the statuses
@@ -489,8 +499,9 @@ func TestClient_SignsInAgainWhenMuralRefusesTheToken(t *testing.T) {
 	}
 }
 
-// TestClient_StopsAndPausesAMuralsTimer: stopping posts to the timer's end,
-// and pausing and resuming patch whether it is paused, as Mural documents.
+// TestClient_StopsAndPausesAMuralsTimer: stopping posts an empty JSON object
+// to the timer's end, since Mural answered a post with no body as done but
+// left the timer running; pausing and resuming patch whether it is paused.
 func TestClient_StopsAndPausesAMuralsTimer(t *testing.T) {
 	t.Parallel()
 
@@ -505,7 +516,7 @@ func TestClient_StopsAndPausesAMuralsTimer(t *testing.T) {
 	}
 
 	want := []string{
-		`POST /api/public/v1/murals/team.1712345678901/timer/end Bearer access-1 `,
+		`POST /api/public/v1/murals/team.1712345678901/timer/end Bearer access-1 {}`,
 		`PATCH /api/public/v1/murals/team.1712345678901/timer Bearer access-1 {"paused":true}`,
 		`PATCH /api/public/v1/murals/team.1712345678901/timer Bearer access-1 {"paused":false}`,
 	}
@@ -583,7 +594,7 @@ func TestClient_StartsReadsAndEndsPrivateMode(t *testing.T) {
 	want := []string{
 		`POST /api/public/v1/murals/team.1712345678901/private-mode/start Bearer access-1 {"hideAuthors":true}`,
 		`GET /api/public/v1/murals/team.1712345678901/private-mode Bearer access-1 `,
-		`POST /api/public/v1/murals/team.1712345678901/private-mode/end Bearer access-1 `,
+		`POST /api/public/v1/murals/team.1712345678901/private-mode/end Bearer access-1 {}`,
 	}
 
 	if fmt.Sprint(fake.requests) != fmt.Sprint(want) {
@@ -625,7 +636,7 @@ func TestClient_StartsAndEndsVoting(t *testing.T) {
 	want := []string{
 		`POST /api/public/v1/murals/team.1712345678901/voting-sessions/start Bearer access-1 ` +
 			`{"title":"Ideas","numberOfVotes":3,"anyoneCanEnd":true}`,
-		`POST /api/public/v1/murals/team.1712345678901/voting-sessions/end Bearer access-1 `,
+		`POST /api/public/v1/murals/team.1712345678901/voting-sessions/end Bearer access-1 {}`,
 	}
 
 	if fmt.Sprint(fake.requests) != fmt.Sprint(want) {

@@ -73,6 +73,10 @@ code since the previous tag, and which author gates were cleared at which commit
   results for an ended session. It now tallies the session just before ending
   it and shows that top count, or Ended if the tally fails, without reading
   the ended session again.
+- The stop key's request was answered as done, yet the board's timer ran on
+  and gave its one minute warning. Posts with nothing to send, which stop the
+  timer and end private mode and voting, sent no body and no content type;
+  they now send an empty JSON object. Not yet confirmed against a real board.
 - A sign in to Mural that failed said why on the page only. Each return from
   Mural now leaves a log line saying how it ended and whether Mural sent a
   code, never the code or state themselves.

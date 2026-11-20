@@ -25,6 +25,9 @@ const (
 	timerEndPath   = "/timer/end"
 )
 
+// emptyJSONObject is the body of a post that has nothing else to send.
+const emptyJSONObject = "{}"
+
 // muralNotFoundCode is Mural's code for a board it does not know, or the
 // person cannot reach. Any other not found names something on a board that is
 // there, such as a timer never started.
@@ -145,8 +148,9 @@ func (client *Client) sendTimer(
 
 // call sends one request about a mural with a current access token, and
 // returns Mural's answer when it did what was asked. A body of nil sends no
-// body. An access token Mural no longer takes is dropped and the request sent
-// once more with a fresh one; refused again, the sign in is no longer good.
+// body, except on a post, which sends an empty JSON object. An access token
+// Mural no longer takes is dropped and the request sent once more with a
+// fresh one; refused again, the sign in is no longer good.
 func (client *Client) call(
 	callContext context.Context, method string, path string, muralID string, body any,
 ) ([]byte, error) {
@@ -154,15 +158,9 @@ func (client *Client) call(
 		return nil, fmt.Errorf("%w: not a mural ID", murals.ErrNotFound)
 	}
 
-	var encoded []byte
-
-	if body != nil {
-		marshalled, encodeError := json.Marshal(body)
-		if encodeError != nil {
-			return nil, fmt.Errorf("%w: encoding the request", murals.ErrUnreachable)
-		}
-
-		encoded = marshalled
+	encoded, encodeError := encodeBody(method, body)
+	if encodeError != nil {
+		return nil, encodeError
 	}
 
 	for attempt := range 2 {
@@ -221,6 +219,26 @@ func (client *Client) send(
 	}
 
 	return response.StatusCode, answer, nil
+}
+
+// encodeBody is what a request sends: its body as JSON, nothing for a body of
+// nil, or an empty JSON object for a post with nothing to say, since Mural
+// answered a stop posted with no body as done but left the timer running.
+func encodeBody(method string, body any) ([]byte, error) {
+	if body == nil {
+		if method == http.MethodPost {
+			return []byte(emptyJSONObject), nil
+		}
+
+		return nil, nil
+	}
+
+	encoded, encodeError := json.Marshal(body)
+	if encodeError != nil {
+		return nil, fmt.Errorf("%w: encoding the request", murals.ErrUnreachable)
+	}
+
+	return encoded, nil
 }
 
 // requestOutcome reads a request's answer: done, the mural not found, a sign
