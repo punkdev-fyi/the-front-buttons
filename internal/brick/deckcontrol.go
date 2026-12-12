@@ -61,14 +61,17 @@ func FallbackLabel(instance any, pageName string, pageNumber int) string {
 	return "Off"
 }
 
-// FallbackIcon is the icon a key shows when it has no icon of its own: a page
-// marker its page's number, and anything else none.
-func FallbackIcon(instance any, pageNumber int) string {
+// FallbackIcon is the icon a key of a kind shows when it has no icon of its
+// own: a page marker its page's number, a kind with a default icon that one,
+// and anything else none. The deck and the editor's previews both use it, so
+// they agree; the editor, which cannot build a key that needs a port, passes
+// no instance and still gets the kind's default.
+func (registry *Registry) FallbackIcon(kindName string, instance any, pageNumber int) string {
 	if _, isMarker := instance.(PageMarker); isMarker {
 		return PageMarkerIcon(pageNumber)
 	}
 
-	return ""
+	return registry.DefaultIcon(kindName)
 }
 
 // ShowsPageNumber reports parameters that want their page's number in place

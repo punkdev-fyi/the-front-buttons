@@ -73,6 +73,7 @@ type Registry struct {
 	kinds        map[string]Kind
 	appSets      []AppSet
 	placeholders map[string]string
+	defaultIcons map[string]string
 	titles       map[string]string
 	descriptions map[string]string
 	notOn        map[string]map[string]string
@@ -82,8 +83,8 @@ type Registry struct {
 func NewRegistry() *Registry {
 	return &Registry{
 		kinds: make(map[string]Kind), appSets: nil, placeholders: make(map[string]string),
-		titles: make(map[string]string), descriptions: make(map[string]string),
-		notOn: make(map[string]map[string]string),
+		defaultIcons: make(map[string]string), titles: make(map[string]string),
+		descriptions: make(map[string]string), notOn: make(map[string]map[string]string),
 	}
 }
 
@@ -175,6 +176,19 @@ func (registry *Registry) SetPlaceholderIcon(kindName string, icon string) error
 // PlaceholderIcon is a kind's placeholder icon, or nothing.
 func (registry *Registry) PlaceholderIcon(kindName string) string {
 	return registry.placeholders[kindName]
+}
+
+// SetDefaultIcon names the icon a kind's keys show where they have none of
+// their own, such as tfii's interrobang on tfii's search key. Unlike a
+// placeholder, which stands in for live state only in the editor, it is what
+// the deck shows too. It refuses a kind that is not registered.
+func (registry *Registry) SetDefaultIcon(kindName string, icon string) error {
+	return registry.note(registry.defaultIcons, kindName, icon, "default icon")
+}
+
+// DefaultIcon is a kind's default icon, or nothing.
+func (registry *Registry) DefaultIcon(kindName string) string {
+	return registry.defaultIcons[kindName]
 }
 
 // SetTitle names a kind by the label its keys show by default, such as Build,

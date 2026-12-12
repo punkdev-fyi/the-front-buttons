@@ -200,6 +200,26 @@ In the editor, clicking a navigation key on the grid pages, as it does on the
 deck, so the colour is set from **Colour the back and forward keys**, just under
 the grid, instead; [EDITOR.md](EDITOR.md#the-back-and-forward-keys) says more.
 
+## tfii
+
+A `tfii_search` key summons the search panel of tfii, the author's tool for
+finding what is open, as tfii's own trigger does: a press opens the link
+`tfii://summon`, which tfii answers. The link is fixed, so the key takes only
+a label, icon, background and icon file; a `url` under its parameters is an
+unknown field, and refuses the file. Left without an icon, the key shows
+tfii's own, a neon violet interrobang on a dark tile. Where tfii is not
+installed nothing answers the link: on macOS the key shows `open_failed`; on
+Windows that is not yet checked, as Windows may show its own prompt to find
+an app instead.
+
+```yaml
+      - row: 0
+        column: 4
+        kind: tfii_search
+        parameters:
+          label: Search
+```
+
 ## Mural
 
 A `mural_share_link` key pastes a mural's link where you are typing, such as a
@@ -369,8 +389,9 @@ match.
 
 ## Icons
 
-`icon` names one of the 5,000 or so bundled Tabler icons; the editor's **Icons**
-page lists them all, drawn as they look on a key, with a search. For a picture
+`icon` names one of the 5,000 or so bundled Tabler icons, or `tfii`, tfii's
+own icon, which keeps its colours whatever the key's background; the editor's
+**Icons** page lists them all, drawn as they look on a key, with a search. For a picture
 of your own, put a PNG in the `icons` folder beside the configuration file
 (`~/Library/Application Support/the-front-buttons/icons/` on macOS,
 `%AppData%\the-front-buttons\icons\` on Windows) and name it in `icon_file`,

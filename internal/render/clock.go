@@ -17,8 +17,8 @@ import (
 // minutes, so six keys in a row read as 15:31:42; an icon takes the time's
 // pink.
 const (
-	clockBackgroundPacked = 0x12131c
-	clockForegroundPacked = 0xf894f8
+	clockBackgroundPacked = thymePanelPacked
+	clockForegroundPacked = thymeTextPacked
 	clockLabelPacked      = 0xd583d7
 	// clockDatePacked is Thyme's date, a clear step dimmer than the time.
 	clockDatePacked = 0xe48be6

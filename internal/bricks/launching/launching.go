@@ -1,7 +1,7 @@
-// Package launching is the press behaviour open_url and open_application share:
-// hand one target to a platform port and show any failure on the key by its
-// reason category. It exists because the duplicate code check found the two
-// bricks repeating it (TE7).
+// Package launching is the press behaviour open_url, open_application and
+// tfii_search share: hand one target to a platform port and show any failure
+// on the key by its reason category. It exists because the duplicate code
+// check found the first two bricks repeating it (TE7).
 package launching
 
 import (

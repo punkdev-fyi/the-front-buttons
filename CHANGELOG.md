@@ -9,6 +9,21 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Added
 
+- `tfii_search` summons the search panel of tfii, the author's tool for
+  finding what is open, by opening `tfii://summon` through the same link
+  opener `open_url` uses, on macOS and on Windows. The link is fixed in code
+  and the key takes only a label, icon, background and icon file, so no
+  configuration can make it open another link; `open_url` still takes only
+  `https` and `discord://` links. Where tfii is not installed nothing answers
+  the link: on macOS the key shows `open_failed`, logged and counted by its
+  kind and reason; on Windows that awaits the author's check, as
+  `ShellExecuteW` may show Windows' own prompt to find an app instead. With no
+  icon of its own the key shows tfii's icon: a neon violet interrobang on a
+  dark tile edged in violet, drawn by the renderer in the shape of tfii's tray
+  icon. The icon is named `tfii`, so any key can show it, and the editor's
+  Icons page lists it. A kind can now name a default icon in the registry,
+  which the deck and the editor both show.
+
 - Two more Mural timer keys: `mural_stop_timer` stops the board's timer, and
   `mural_pause_timer` pauses it while it runs and resumes it while it is
   paused, reading the timer first to know which; pressed with no timer

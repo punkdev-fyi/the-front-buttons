@@ -56,7 +56,10 @@ Nothing listens on any other interface, so no other machine can reach it.
 Keys that open a link, such as Discord, D&D Beyond, Roll20, Teams or any URL,
 hand it to the operating system's opener: the browser or app makes that
 connection, not the daemon. Links are `https`, or `discord://` on discord.com
-(`internal/brick/field.go`, `isLinkURL`).
+(`internal/brick/field.go`, `isLinkURL`). A `tfii_search` key opens one link
+only, `tfii://summon`, fixed in code and taking nothing from configuration
+(`internal/bricks/tfii/tfii.go`). Whichever application registers the `tfii`
+scheme receives the summon; the link carries no data.
 
 There is no telemetry, analytics, crash reporting or update check.
 

@@ -17,6 +17,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/deckcontrol"
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/openapplication"
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/pagemarker"
+	"github.com/TheScottBot/the-front-buttons/internal/bricks/tfii"
 	"github.com/TheScottBot/the-front-buttons/internal/config"
 	"github.com/TheScottBot/the-front-buttons/internal/daemon"
 	"github.com/TheScottBot/the-front-buttons/internal/deck"
@@ -100,8 +101,8 @@ func xlModel(t *testing.T) deck.Model {
 	return model
 }
 
-// harnessRegistry holds the fake kinds, and open_application for its
-// application icon.
+// harnessRegistry holds the fake kinds, open_application for its application
+// icon, and tfii_search for a link opened through the URL opener.
 func harnessRegistry(
 	t *testing.T,
 	recorder *testsupport.PressRecorder,
@@ -117,6 +118,7 @@ func harnessRegistry(
 		openapplication.Register(registry),
 		deckcontrol.Register(registry),
 		pagemarker.Register(registry),
+		tfii.Register(registry),
 	)
 	if registerError != nil {
 		t.Fatal(registerError)
@@ -161,7 +163,7 @@ func startHarness(t *testing.T) *harness {
 		Renderer: renderer,
 		Registry: registry,
 		Ports: brick.Ports{
-			URLOpener:           nil,
+			URLOpener:           testsupport.URLOpenerTestDouble{Recorder: running.launches},
 			ApplicationLauncher: testsupport.ApplicationLauncherTestDouble{Recorder: running.launches},
 			ApplicationQuitter:  testsupport.ApplicationQuitterTestDouble{Recorder: running.launches},
 			PipelineProvider:    nil,

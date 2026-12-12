@@ -60,3 +60,43 @@ func TestReasonCategoryOf_FallsBackToFailed_ForAPlainError(t *testing.T) {
 		t.Fatalf("want %q, got %q", brick.DefaultReasonCategory, category)
 	}
 }
+
+// pageMarkerTestDouble marks its page.
+type pageMarkerTestDouble struct{}
+
+func (pageMarkerTestDouble) MarksPage() {}
+
+// TestFallbackIcon_IsTheKindsDefault_WhereItNamesOne: a kind's default icon,
+// kept by the registry, shows on a key with none of its own, as a page marker
+// shows its page's number; any other kind shows none. The deck and the
+// editor both ask the registry, so they agree.
+func TestFallbackIcon_IsTheKindsDefault_WhereItNamesOne(t *testing.T) {
+	t.Parallel()
+
+	registry := brick.NewRegistry()
+
+	registerError := errors.Join(
+		brick.Register(registry, "iconed_thing", constructSampleTestDouble),
+		brick.Register(registry, "plain_thing", constructSampleTestDouble),
+	)
+	if registerError != nil {
+		t.Fatal(registerError)
+	}
+
+	setError := registry.SetDefaultIcon("iconed_thing", "own-icon")
+	if setError != nil {
+		t.Fatal(setError)
+	}
+
+	if icon := registry.FallbackIcon("iconed_thing", struct{}{}, 2); icon != "own-icon" {
+		t.Errorf("want the kind's own icon, got %q", icon)
+	}
+
+	if icon := registry.FallbackIcon("plain_thing", struct{}{}, 2); icon != "" {
+		t.Errorf("want no icon for a kind naming none, got %q", icon)
+	}
+
+	if icon := registry.FallbackIcon("plain_thing", pageMarkerTestDouble{}, 2); icon != brick.PageMarkerIcon(2) {
+		t.Errorf("want a page marker's number, got %q", icon)
+	}
+}

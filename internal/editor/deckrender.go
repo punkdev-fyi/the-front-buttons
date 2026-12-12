@@ -96,7 +96,7 @@ func (pages *pageHandlers) deckFallbacks(
 		MuralBoard: nil,
 	})
 	if constructError != nil {
-		return pages.options.Registry.Title(kindName), ""
+		return pages.options.Registry.Title(kindName), pages.options.Registry.FallbackIcon(kindName, nil, 0)
 	}
 
 	page := pageAt(config.Configuration{
@@ -104,7 +104,8 @@ func (pages *pageHandlers) deckFallbacks(
 	}, pageIndex)
 	pageNumber := slices.Index(regularPages(allPages), pageIndex) + 1
 
-	return brick.FallbackLabel(instance, page.Name, pageNumber), brick.FallbackIcon(instance, pageNumber)
+	return brick.FallbackLabel(instance, page.Name, pageNumber),
+		pages.options.Registry.FallbackIcon(kindName, instance, pageNumber)
 }
 
 // screenIndication is what an app screen's paging tiles show when its

@@ -53,6 +53,16 @@ const (
 	errorPacked                = 0xff7b72
 )
 
+// The colours of Thyme, the author's clock, from its theme, which the
+// author's other apps share: its panel's near black violet, its primary text's
+// neon violet, and its outline's violet. The clock keys and tfii's icon both
+// take them from here, so the two cannot drift apart.
+const (
+	thymePanelPacked   = 0x12131c
+	thymeTextPacked    = 0xf894f8
+	thymeOutlinePacked = 0xf59ef3
+)
+
 // The bit positions of each channel in a packed colour.
 const (
 	redShift   = 16

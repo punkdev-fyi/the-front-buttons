@@ -20,6 +20,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/presskey"
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/pressshortcut"
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/spotify"
+	"github.com/TheScottBot/the-front-buttons/internal/bricks/tfii"
 	"github.com/TheScottBot/the-front-buttons/internal/bricks/windowcycle"
 )
 
@@ -42,6 +43,7 @@ func Register(registry *brick.Registry) error {
 		chatgpt.Register,
 		vscode.Register,
 		mural.Register,
+		tfii.Register,
 	} {
 		registerError := register(registry)
 		if registerError != nil {

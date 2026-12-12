@@ -73,9 +73,9 @@ func (renderer *Renderer) drawStatusGlyph(box glyphBox, status Status, backgroun
 	}
 }
 
-// drawIcon draws the bundled or user icon, or the missing icon marker when a
-// named icon does not exist, and reports whether the key has an icon area at
-// all.
+// drawIcon draws the user icon, an icon the renderer draws itself, a bundled
+// font icon, or the missing icon marker when a named icon does not exist, and
+// reports whether the key has an icon area at all.
 func (renderer *Renderer) drawIcon(key *image.RGBA, box glyphBox, appearance Appearance, foreground color.RGBA) bool {
 	// The icon is drawn on whole pixels, so a square whose spare width is odd
 	// cannot be centred and fell half a pixel left; it is grown by a pixel
@@ -96,6 +96,12 @@ func (renderer *Renderer) drawIcon(key *image.RGBA, box glyphBox, appearance App
 		return true
 	case appearance.IconMissing:
 		drawMissingIconGlyph(box, foreground)
+
+		return true
+	case drawnIcons[appearance.Icon] != nil:
+		drawnIcons[appearance.Icon](glyphBox{
+			destination: key, left: float32(left), top: float32(top), size: float32(size),
+		})
 
 		return true
 	case appearance.Icon != "":

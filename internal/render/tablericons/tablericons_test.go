@@ -1,6 +1,7 @@
 package tablericons_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/TheScottBot/the-front-buttons/internal/render"
@@ -94,5 +95,20 @@ func TestRenderer_DrawsRealTablerIcons_MatchingGoldenImages(t *testing.T) {
 	for _, iconName := range []string{"brand-discord", "brand-github", "brand-teams", "dice-5"} {
 		appearance := render.Appearance{Label: iconName, Icon: iconName}
 		testsupport.CompareWithGolden(t, "icon_"+iconName, renderer.Render(appearance))
+	}
+}
+
+// TestLoad_HasNoIconNamedAsOneTheRendererDraws: the renderer draws some icons
+// itself, such as tfii's, ahead of the font; a font icon of the same name
+// could never be shown, so none may share one.
+func TestLoad_HasNoIconNamedAsOneTheRendererDraws(t *testing.T) {
+	t.Parallel()
+
+	fontNames := loadIcons(t).Names()
+
+	for _, drawnName := range render.DrawnIconNames() {
+		if slices.Contains(fontNames, drawnName) {
+			t.Errorf("want no font icon named %s, which the renderer draws itself", drawnName)
+		}
 	}
 }

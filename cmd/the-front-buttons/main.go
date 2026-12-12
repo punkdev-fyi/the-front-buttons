@@ -613,7 +613,8 @@ func startEditor(
 
 	server := newEditorServer(editor.NewHandler(editor.Options{
 		Address: address, Token: token, Store: store, Registry: built.registry, Presets: built.presetTable,
-		Grid: built.grid, Renderer: built.renderer, Icons: built.icons, IconFiles: built.iconFiles,
+		Grid: built.grid, Renderer: built.renderer, Icons: render.BundledIcons{Font: built.icons},
+		IconFiles:   built.iconFiles,
 		AppIcons:    built.appIcons,
 		Apps:        systemadapter.NewApplicationCatalogue(),
 		Credentials: credentials, Counters: counters, Logger: logger,

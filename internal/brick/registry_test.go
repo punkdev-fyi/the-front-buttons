@@ -248,6 +248,7 @@ func TestRegistry_KeepsAKindsPlaceholderAndTitle(t *testing.T) {
 		{"placeholder", (*brick.Registry).SetPlaceholderIcon, (*brick.Registry).PlaceholderIcon},
 		{"title", (*brick.Registry).SetTitle, (*brick.Registry).Title},
 		{"description", (*brick.Registry).SetDescription, (*brick.Registry).Description},
+		{"default icon", (*brick.Registry).SetDefaultIcon, (*brick.Registry).DefaultIcon},
 	} {
 		registry := brick.NewRegistry()
 

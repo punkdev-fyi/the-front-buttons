@@ -127,7 +127,7 @@ func (state *loopState) imageFor(runContext context.Context, slot layout.Slot) i
 // over its icon file, and the colour of the icon's edge unless it sets a
 // background.
 func (state *loopState) appearanceFor(runContext context.Context, configured configuredKey) render.Appearance {
-	configuredAppearance, label, icon := ownAppearance(configured)
+	configuredAppearance, label, icon := ownAppearance(state.options.Registry, configured)
 
 	appearance := render.Appearance{
 		Label:       label,
@@ -179,7 +179,7 @@ func (state *loopState) appearanceFor(runContext context.Context, configured con
 // shows: its own, or where it has none, those the deck gives it. A page marker
 // showing its page's number sets its own label and icons aside, keeping them
 // for when it is told otherwise.
-func ownAppearance(configured configuredKey) (brick.Appearance, string, string) {
+func ownAppearance(registry *brick.Registry, configured configuredKey) (brick.Appearance, string, string) {
 	configuredAppearance, _ := brick.AppearanceOf(configured.key.Parameters)
 
 	if brick.ShowsPageNumber(configured.key.Parameters) {
@@ -193,7 +193,7 @@ func ownAppearance(configured configuredKey) (brick.Appearance, string, string) 
 
 	icon := configuredAppearance.Icon
 	if icon == "" && configuredAppearance.IconFile == "" {
-		icon = brick.FallbackIcon(configured.instance, configured.pageNumber)
+		icon = registry.FallbackIcon(configured.key.Kind, configured.instance, configured.pageNumber)
 	}
 
 	return configuredAppearance, label, icon

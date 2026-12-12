@@ -5116,6 +5116,65 @@ workspace, any host's board, any ID sent, no retry, a retry with the same
 token, 201 taken as a failure, not found shown as refused, and a duration in
 milliseconds failed a test.
 
+### tfii: summoning its search panel
+
+Recorded 12 December 2026. The author asked for a key that summons the search
+panel of tfii, the author's tool in its own repository. Read from tfii's
+specification, section 13, The summon link, and section 12's `summon` command:
+each panel app registers the `tfii` scheme, opening `tfii://summon` summons
+the panel as its trigger does, and the link takes nothing else. The author
+chose a kind of its own over widening `open_url`'s schemes, so no
+configuration can make a key open an arbitrary scheme.
+
+`tfii_search` takes only the appearance every key shares. A press hands
+`tfii://summon` to the URL opener, `/usr/bin/open -u` on macOS and
+`ShellExecuteW` on Windows, the path a `discord://` link takes, through the
+press behaviour `open_url` and `open_application` share, so a failure shows
+`open_failed`, or `refused`, as theirs does. A kind may now name a default
+icon in the registry (`SetDefaultIcon`), which `Registry.FallbackIcon` gives
+the deck and the editor's previews alike, the editor building keys without
+ports; placeholder icons stay for live state only.
+
+The icon is drawn by the renderer, not read from the icon font, so it keeps
+tfii's colours: the Thyme theme's tile `#12131c`, outline `#f59ef3` and
+interrobang `#f894f8`, named once and shared with the clock keys. Its shape
+follows tfii's tray icon as the author approved it in tfii's `tfii-tray-icon`
+crate, read on 12 December 2026 and redrawn here with the renderer's own
+shapes: corner radius 22% of the side, an outline of a sixteenth, at least one
+pixel; a stroke of a tenth; the glyph from 15% to 85%; an open elliptical
+hook, seven tenths as tall as wide, its left end cut flat half a stroke below
+its centre, its right side ending about 30 degrees below the centre and
+turning in a straight neck, taking the whole of the ring's cut end so no
+corner of it stands proud, into the bar; a full height bar rising half a
+stroke above the hook; and one square dot. The straight strokes are measured
+in whole pixels. `render.DrawnIconNames` lists it as `tfii`, the editor's
+gallery lists it once beside the font's icons, and a test checks no font icon
+shares the name.
+
+Tests first, each seen failing before the change, most failing to build: the
+key opens exactly `tfii://summon`; its fields are only the appearance, and a
+`url` in configuration is refused as an unknown field; a failed open shows
+`open_failed`; it needs the URL opener; its kind's default icon is `tfii`, and
+it has no live placeholder; on the daemon a failed open redraws the key in
+error and is logged and counted as `brick_errors.tfii_search.open_failed`; the
+editor's drawer offers it and previews it with its icon; the icon is drawn in
+its three colours, down its middle reads tile, bar, tile, dot, tile, and
+matches its golden images; and the brick reference was out of date until
+regenerated. Planting a trailing slash on the link, a wrong default icon, and
+listing a repeated gallery name twice each failed a test. An independent test
+pass added suggestions, adopted: one registry mechanism for the icon, shared
+Thyme colours, a deduplicated gallery list, the Windows caveat in the
+documents, and the notch where the hook's ring met its neck, seen at 256 and
+512 pixels, smoothed; the XL key's golden images changed with it and were made
+again.
+
+On this MacBook, `/usr/bin/open -u` given a scheme no application claims
+printed kLSApplicationNotFoundErr and exited 1, which the launcher reports as
+`open_failed`, so a missing tfii shows that on macOS. Not yet seen on the
+deck, nor with tfii installed, nor on Windows, where whether `ShellExecuteW`
+reports an unregistered scheme as a failure or shows Windows' own prompt for
+an app is unconfirmed.
+
 ### Still owed
 
 On the MacBook: logging out and in to see the daemon start at login (TE10);

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 
 	"golang.org/x/image/vector"
 )
@@ -186,4 +187,167 @@ func drawChevronGlyph(box glyphBox, colour color.RGBA, pointsLeft bool) {
 	box.stroke(rasterizer, tailX, 0.12, tipX, 0.5, glyphStrokeThickness)
 	box.stroke(rasterizer, tipX, 0.5, tailX, 0.88, glyphStrokeThickness)
 	box.fill(rasterizer, colour)
+}
+
+// roundedSquare adds a square with rounded corners, inset from the box's edges
+// by inset on every side.
+func (box glyphBox) roundedSquare(rasterizer *vector.Rasterizer, inset float64, cornerRadius float64) {
+	const cornerSegments = circleSegments / 4
+
+	low, high := inset+cornerRadius, 1-inset-cornerRadius
+	corners := [][3]float64{{high, high, 0}, {low, high, math.Pi / 2}, {low, low, math.Pi}, {high, low, 3 * math.Pi / 2}}
+	unitPoints := make([]float64, 0, 2*len(corners)*(cornerSegments+1))
+
+	for _, corner := range corners {
+		for segment := 0; segment <= cornerSegments; segment++ {
+			angle := corner[2] + math.Pi/2*float64(segment)/cornerSegments
+			unitPoints = append(unitPoints,
+				corner[0]+cornerRadius*math.Cos(angle), corner[1]+cornerRadius*math.Sin(angle))
+		}
+	}
+
+	box.polygon(rasterizer, unitPoints...)
+}
+
+// rectangle adds a solid rectangle between two unit corners.
+func (box glyphBox) rectangle(rasterizer *vector.Rasterizer, left, top, right, bottom float64) {
+	box.polygon(rasterizer, left, top, right, top, right, bottom, left, bottom)
+}
+
+// The tfii icon, as tfii's own tray icon draws it (tfii's specification,
+// section 13), so the key and the tray read as one family. The tile's corner
+// radius is 22% of its side and its outline a sixteenth, at least one pixel.
+// The interrobang's stroke is a tenth of the side, as Thyme's clock hands are;
+// it runs from 15% to 85% of the side; the gap either side of the bar inside
+// the hook is 12%, never narrower than a stroke; and the hook is seven tenths
+// as tall as it is wide, leaving the bar to show alone beneath it.
+const (
+	tfiiCornerRadius     = 0.22
+	tfiiOutlineDivisor   = 16
+	tfiiStrokeDivisor    = 10
+	tfiiGlyphTop         = 0.15
+	tfiiGlyphBottom      = 0.85
+	tfiiCounter          = 0.12
+	tfiiHookHeightToWide = 0.7
+	// The hook's right side stops curving at the direction falling 4 in 7
+	// below its centre, about 30 degrees, and a straight neck turns from there
+	// into the bar.
+	tfiiNeckFall = 4.0
+	tfiiNeckRun  = 7.0
+)
+
+// drawTfiiIcon draws tfii's icon filling the box: a near black violet tile
+// edged in violet, and on it a neon violet interrobang drawn as shapes, never
+// from a font: a question mark's hook, an exclamation mark's bar that is also
+// the question mark's stem, and one dot beneath. The straight strokes are
+// measured in whole pixels, so they sit on pixel edges and stay sharp.
+func drawTfiiIcon(box glyphBox) {
+	sizePixels := math.Round(float64(box.size))
+	pixels := func(count float64) float64 { return count / sizePixels }
+
+	outline := pixels(math.Max(1, math.Round(sizePixels/tfiiOutlineDivisor)))
+
+	edge := box.newRasterizer()
+	box.roundedSquare(edge, 0, tfiiCornerRadius)
+	box.fill(edge, rgb(thymeOutlinePacked))
+
+	tile := box.newRasterizer()
+	box.roundedSquare(tile, outline, tfiiCornerRadius-outline)
+	box.fill(tile, rgb(thymePanelPacked))
+
+	strokePixels := math.Max(1, math.Round(sizePixels/tfiiStrokeDivisor))
+	stroke := pixels(strokePixels)
+	// Half a stroke, at least a pixel: the gap over the dot, how far the bar
+	// rises above the hook, and how far the hook's left end reaches below its
+	// centre.
+	step := pixels(math.Ceil(strokePixels / 2))
+	stemLeft := pixels(math.Ceil((sizePixels - strokePixels) / 2))
+	stemTop := pixels(math.Round(sizePixels * tfiiGlyphTop))
+	dotBottom := pixels(math.Round(sizePixels * tfiiGlyphBottom))
+	dotTop := dotBottom - stroke
+	counter := math.Max(pixels(math.Round(sizePixels*tfiiCounter)), stroke)
+
+	mark := box.newRasterizer()
+	box.rectangle(mark, stemLeft, stemTop, stemLeft+stroke, dotTop-step)
+	box.rectangle(mark, stemLeft, dotTop, stemLeft+stroke, dotBottom)
+	box.tfiiHook(mark, tfiiHookShape{
+		centreX: stemLeft + stroke/2, top: stemTop + step,
+		halfWidth: stroke/2 + counter + stroke, stroke: stroke, step: step,
+	})
+	box.fill(mark, rgb(thymeTextPacked))
+}
+
+// tfiiHookShape places the interrobang's hook, in unit coordinates: the outer
+// edge's half width, its top, the bar's centre line it is centred on, and the
+// stroke and step it is drawn with.
+type tfiiHookShape struct {
+	centreX   float64
+	top       float64
+	halfWidth float64
+	stroke    float64
+	step      float64
+}
+
+// tfiiHook adds the hook: the upper part of an elliptical ring centred on the
+// bar. On the left it ends a step below the ring's centre, cut flat, so its
+// free end points down and to the left with a gap to the bar and no bowl
+// closing there. On the right it comes down to about 30 degrees below the
+// centre, and a straight neck turns from there into the bar at the hook's
+// bottom.
+func (box glyphBox) tfiiHook(rasterizer *vector.Rasterizer, hook tfiiHookShape) {
+	outerWidth, outerHeight := hook.halfWidth, hook.halfWidth*tfiiHookHeightToWide
+	innerWidth, innerHeight := outerWidth-hook.stroke, outerHeight-hook.stroke
+	centreY := hook.top + outerHeight
+
+	// The right end lies on one line through the centre for both edges,
+	// measured as if the outer edge were a circle.
+	rightOuter := 2*math.Pi + math.Atan2(tfiiNeckFall, tfiiNeckRun)
+	rightInner := 2*math.Pi + math.Atan2(tfiiNeckFall*outerHeight/innerHeight, tfiiNeckRun*outerWidth/innerWidth)
+	// The left end is cut flat, a step below the centre on both edges.
+	leftOuter := math.Pi - math.Asin(hook.step/outerHeight)
+	leftInner := math.Pi - math.Asin(math.Min(hook.step/innerHeight, 1))
+
+	edgePoints := func(halfWidth, halfHeight, from, to float64) []float64 {
+		segments := int(math.Ceil(circleSegments * (to - from) / (2 * math.Pi)))
+		points := make([]float64, 0, 2*(segments+1))
+
+		for segment := 0; segment <= segments; segment++ {
+			angle := from + (to-from)*float64(segment)/float64(segments)
+			points = append(points, hook.centreX+halfWidth*math.Cos(angle), centreY+halfHeight*math.Sin(angle))
+		}
+
+		return points
+	}
+
+	outer := edgePoints(outerWidth, outerHeight, leftOuter, rightOuter)
+	inner := edgePoints(innerWidth, innerHeight, leftInner, rightInner)
+	box.polygon(rasterizer, append(slices.Clone(outer), reversedPoints(inner)...)...)
+
+	// The neck runs straight from the ring's right end, taking the whole of
+	// its cut edge, to a stroke wide end on the bar's centre at the hook's
+	// bottom, where the bar takes over. Starting from the cut edge itself, the
+	// neck's sides carry on from the ring's, with no corner of the ring left
+	// standing proud of the neck as a notch.
+	box.polygon(rasterizer, tfiiNeck(outer, inner, hook.centreX, centreY+outerHeight-hook.stroke/2, hook.stroke)...)
+}
+
+// tfiiNeck is the hook's neck as a polygon: from the ring's outer and inner end
+// points, the last of each edge's points, to the two corners of a stroke wide
+// end centred on the bar, square to the neck, the outer edge meeting the lower
+// corner so the sides do not cross.
+func tfiiNeck(outer []float64, inner []float64, endX float64, endY float64, stroke float64) []float64 {
+	outerEndX, outerEndY := outer[len(outer)-2], outer[len(outer)-1]
+	innerEndX, innerEndY := inner[len(inner)-2], inner[len(inner)-1]
+	startX, startY := (outerEndX+innerEndX)/2, (outerEndY+innerEndY)/2
+	length := math.Hypot(endX-startX, endY-startY)
+	acrossX, acrossY := -(endY-startY)/length*stroke/2, (endX-startX)/length*stroke/2
+
+	if acrossY < 0 {
+		acrossX, acrossY = -acrossX, -acrossY
+	}
+
+	return []float64{
+		outerEndX, outerEndY, endX + acrossX, endY + acrossY,
+		endX - acrossX, endY - acrossY, innerEndX, innerEndY,
+	}
 }
