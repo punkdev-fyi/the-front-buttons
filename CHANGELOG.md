@@ -7,6 +7,11 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ## Unreleased
 
+## 0.2.0 - 2027-01-01
+
+macOS is reached without cgo, and Mural boards can be run from the deck. No author
+gate has been cleared. The keys have not been tried on the deck with this build.
+
 ### Removed
 
 - cgo, and with it go-hid, hidapi and the project's own Objective-C. macOS is
@@ -14,27 +19,6 @@ code since the previous tag, and which author gates were cleared at which commit
   driver and every macOS adapter had run beside their cgo versions since November.
   `platform_bridge: purego` still loads and does nothing; `platform_bridge: cgo`
   is refused. The `platform bridge` log lines are gone.
-
-### Fixed
-
-- A key held while the deck was unplugged is forgotten, rather than acting when the
-  deck comes back and the key in its place is let go.
-- The Mural client follows no redirect, which could have sent the sign in's secrets
-  elsewhere, and reads board answers of up to 4 MiB rather than cutting them at
-  64 KiB.
-- The log goes to standard error only from a terminal, so `launchd.log` no longer
-  holds a second copy. It is made private, and emptied when over 1 MiB.
-- The Windows task starts the daemon again after a failure, each minute, up to ten
-  times. Not yet checked on a Windows machine; install again to get it.
-- A key showing a badge asks for Accessibility and shows `permission` while macOS has
-  not allowed it.
-- The brightness and a reset are tried three times, as images are.
-- An application given by name can be brought forward on macOS.
-- The dashboard reaches every regular page, paging past the first eight, and opens
-  with the page it was opened from in view.
-- The JetBrains window keys include Android Studio.
-- A reload keeps the app screen showing by its name when the order changes.
-- A shortcut's own label shows a punctuation key's mark, such as ⌘[.
 
 ### Added
 
@@ -51,7 +35,6 @@ code since the previous tag, and which author gates were cleared at which commit
 - The specification covers everything built so far, in five files beside
   `docs/SPECIFICATION.md`, which lists them and what each replaces.
 - A repository check refuses `import "C"` in any package.
-
 - `tfii_search` summons the search panel of tfii, the author's tool for
   finding what is open, by opening `tfii://summon` through the same link
   opener `open_url` uses, on macOS and on Windows. The link is fixed in code
@@ -66,7 +49,6 @@ code since the previous tag, and which author gates were cleared at which commit
   icon. The icon is named `tfii`, so any key can show it, and the editor's
   Icons page lists it. A kind can now name a default icon in the registry,
   which the deck and the editor both show.
-
 - Two more Mural timer keys: `mural_stop_timer` stops the board's timer, and
   `mural_pause_timer` pauses it while it runs and resumes it while it is
   paused, reading the timer first to know which; pressed with no timer
@@ -120,12 +102,29 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Fixed
 
+- A key held while the deck was unplugged is forgotten, rather than acting when the
+  deck comes back and the key in its place is let go.
+- The Mural client follows no redirect, which could have sent the sign in's secrets
+  elsewhere, and reads board answers of up to 4 MiB rather than cutting them at
+  64 KiB.
+- The log goes to standard error only from a terminal, so `launchd.log` no longer
+  holds a second copy. It is made private, and emptied when over 1 MiB.
+- The Windows task starts the daemon again after a failure, each minute, up to ten
+  times. Not yet checked on a Windows machine; install again to get it.
+- A key showing a badge asks for Accessibility and shows `permission` while macOS has
+  not allowed it.
+- The brightness and a reset are tried three times, as images are.
+- An application given by name can be brought forward on macOS.
+- The dashboard reaches every regular page, paging past the first eight, and opens
+  with the page it was opened from in view.
+- The JetBrains window keys include Android Studio.
+- A reload keeps the app screen showing by its name when the order changes.
+- A shortcut's own label shows a punctuation key's mark, such as ⌘[.
 - Quitting an application, moving between JetBrains windows and reading the Dock no
   longer miss a running application when macOS briefly answers that it does not
   exist.
 - Security: Go 1.27.5, fixing GO-2026-7052, excessive CPU use in `net/http`
   that `govulncheck` traces to code the daemon calls.
-
 - The countdown and private mode keys showed not_found on a board with no
   timer started or no private mode session, since Mural answers not found
   for those; a not found for anything but the board itself now reads as
