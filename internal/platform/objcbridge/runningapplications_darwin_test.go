@@ -2,9 +2,12 @@ package objcbridge_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"slices"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -86,40 +89,68 @@ func workspaceApplications() []runningApplication {
 	return describeApplications(applications)
 }
 
-// sameApplications compares two lists of running applications as sets.
-func sameApplications(first, second []runningApplication) bool {
-	byProcess := func(left, right runningApplication) int { return int(left.processID - right.processID) }
+// workspaceReading is NSWorkspace's list with the list built process by
+// process read just before it and just after.
+type workspaceReading struct {
+	before, workspace, after []runningApplication
+}
 
-	first, second = slices.Clone(first), slices.Clone(second)
-	slices.SortFunc(first, byProcess)
-	slices.SortFunc(second, byProcess)
+// readWorkspaceOnce reads all three once in a process, as only NSWorkspace's
+// first answer is current.
+//
+//nolint:gochecknoglobals // NSWorkspace's list is current once in a process
+var readWorkspaceOnce = sync.OnceValue(func() workspaceReading {
+	var reading workspaceReading
 
-	return slices.Equal(first, second)
+	objcbridge.WithAutoreleasePool(func() {
+		reading.before = describeApplications(objcbridge.RunningApplications())
+		reading.workspace = workspaceApplications()
+		reading.after = describeApplications(objcbridge.RunningApplications())
+	})
+
+	return reading
+})
+
+// isRunning says whether a process exists, whoever owns it. An application
+// that has quit reads as process -1, which names every process to kill.
+func isRunning(processID int32) bool {
+	if processID <= 0 {
+		return false
+	}
+
+	signalError := syscall.Kill(int(processID), 0)
+
+	return signalError == nil || errors.Is(signalError, syscall.EPERM)
 }
 
 // TestRunningApplications_ListsWhatTheWorkspaceListsAtItsFirstCall: the
 // list is built process by process, and at NSWorkspace's first call in this
 // process, while its list is current, the two hold the same applications.
-// A process may start or end between the two reads, so it tries a few times.
+// An application may start or quit between the reads, so one listed both
+// before and after must be in the workspace's list, and one the workspace
+// lists must be in ours unless it has since quit.
 func TestRunningApplications_ListsWhatTheWorkspaceListsAtItsFirstCall(t *testing.T) {
 	t.Parallel()
 
-	const attempts = 3
+	reading := readWorkspaceOnce()
 
-	var listed, workspace []runningApplication
+	if len(reading.before) == 0 || len(reading.workspace) == 0 {
+		t.Fatalf("want applications in both lists, got %d and the workspace's %d",
+			len(reading.before), len(reading.workspace))
+	}
 
-	for range attempts {
-		objcbridge.WithAutoreleasePool(func() {
-			workspace = workspaceApplications()
-			listed = describeApplications(objcbridge.RunningApplications())
-		})
-
-		if len(listed) > 0 && sameApplications(listed, workspace) {
-			return
+	for _, application := range reading.before {
+		if slices.Contains(reading.after, application) && !slices.Contains(reading.workspace, application) {
+			t.Errorf("listed %v, which the workspace does not", application)
 		}
 	}
 
-	t.Errorf("want the workspace's %d applications, got %d listed", len(workspace), len(listed))
+	for _, application := range reading.workspace {
+		listed := slices.Contains(reading.before, application) || slices.Contains(reading.after, application)
+		if !listed && isRunning(application.processID) {
+			t.Errorf("want %v listed, as the workspace lists it", application)
+		}
+	}
 }
 
 // TestRunningApplications_SeesAnApplicationLaunchedAfterTheFirstCall opens

@@ -83,16 +83,30 @@ func RunningApplications() []objc.ID {
 	processIDs = processIDs[:max(0, min(int(count), len(processIDs)))]
 	slices.Sort(processIDs)
 
-	applications := make([]objc.ID, 0, len(processIDs))
+	return applicationsOf(processIDs, func(processID int32) objc.ID {
+		return messages.applicationClass.Send(messages.withProcessID, processID)
+	})
+}
 
-	for _, processID := range processIDs {
-		application := messages.applicationClass.Send(messages.withProcessID, processID)
-		if application != 0 {
-			applications = append(applications, application)
+// applicationsOf looks up each process's application, in order, leaving out
+// the processes that have none. Once in a couple of thousand listings macOS
+// answers nil for a run of applications that are running, and answers
+// properly a moment later, so each nil is asked about once more, after the
+// rest.
+func applicationsOf(processIDs []int32, lookUp func(processID int32) objc.ID) []objc.ID {
+	const passes = 2
+
+	applications := make([]objc.ID, len(processIDs))
+
+	for range passes {
+		for index, processID := range processIDs {
+			if applications[index] == 0 {
+				applications[index] = lookUp(processID)
+			}
 		}
 	}
 
-	return applications
+	return slices.DeleteFunc(applications, func(application objc.ID) bool { return application == 0 })
 }
 
 // RunningApplicationsWithBundleID lists the running applications with the
@@ -106,7 +120,25 @@ func RunningApplicationsWithBundleID(bundleID string) []objc.ID {
 		return nil
 	}
 
-	return objectItems(messages.applicationClass.Send(messages.withBundleID, NSString(bundleID)))
+	return applicationsForBundleID(bundleID, func(wanted string) []objc.ID {
+		return objectItems(messages.applicationClass.Send(messages.withBundleID, NSString(wanted)))
+	})
+}
+
+// applicationsForBundleID asks macOS for the bundle identifier's running
+// applications. Now and then, for a millisecond or two, it gives none for one
+// that is running, as applicationsOf describes, so none is believed only when
+// the process by process list has none either.
+func applicationsForBundleID(bundleID string, lookUp func(bundleID string) []objc.ID) []objc.ID {
+	if applications := lookUp(bundleID); len(applications) > 0 {
+		return applications
+	}
+
+	bundleIdentifier := objc.RegisterName("bundleIdentifier")
+
+	return slices.DeleteFunc(RunningApplications(), func(application objc.ID) bool {
+		return GoStringFromNS(application.Send(bundleIdentifier)) != bundleID
+	})
 }
 
 // objectItems lists an NSArray's objects; an NSArray is a CFArray.
