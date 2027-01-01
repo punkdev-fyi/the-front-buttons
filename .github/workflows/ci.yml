@@ -39,6 +39,9 @@ jobs:
       matrix:
         runner: [macos-26, windows-2025]
     runs-on: ${{ matrix.runner }}
+    # The project holds no C, so nothing here may need a C compiler.
+    env:
+      CGO_ENABLED: "0"
     # Every step runs under Bash (Git Bash on Windows) unless it names its own
     # shell. PowerShell splits an argument such as -modfile=tools/go.mod at its
     # dot, which failed the first Windows run (evaluation, deck testing).

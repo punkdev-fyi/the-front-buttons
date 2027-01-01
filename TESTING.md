@@ -10,8 +10,7 @@ root with Go 1.27.5; nothing here needs a Stream Deck attached.
 ```
 
 That is what the git hooks run before each commit and push. `./build.sh full`, which
-CI runs, adds the race detector and the two packages named under Testing
-deviations. The checks can also be run one at a time:
+CI runs, adds the race detector. The checks can also be run one at a time:
 
 ```bash
 go test ./...
@@ -75,10 +74,6 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bin/golangci-lint run ./...
 
 ## Testing deviations
 
-- The git hooks leave out the tests of `internal/platform/objcbridge` and
-  `internal/platform/systemadapter`. Some compare two readings of a live desktop's
-  running applications and icons, and failed in 3 of 20 runs with nothing changed
-  on 1 January 2027. CI runs them on every push. Run them with `./build.sh full`.
 - The `DeckDevice` contract against the real adapter runs only with a deck
   attached and `THE_FRONT_BUTTONS_DECK_TESTS=1`; elsewhere, including CI, it is
   skipped with that reason. The watcher half of the adapter's contract runs

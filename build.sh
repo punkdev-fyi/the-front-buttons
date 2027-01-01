@@ -1,9 +1,7 @@
 #!/bin/sh
 # Every check, then the builds. The hooks run this on a copy, and CI runs it too.
 #     ./build.sh [full]
-# full runs every test, under the race detector. Without it, two packages are left out: their tests
-# compare the running applications and icons of a live desktop, which can change part way through,
-# and a commit must not be refused by chance. TESTING.md lists the checks that only CI runs.
+# full runs the tests under the race detector. TESTING.md lists the checks that only CI runs.
 set -eu
 cd "$(dirname "$0")"
 
@@ -21,19 +19,23 @@ for script in scripts/*.sh; do
     bash -n "$script"
 done
 
+# The project holds no C and builds without a C compiler (docs/SPECIFICATION_SYSTEM.md, section 1).
+CGO_ENABLED=0
+export CGO_ENABLED
+
 go build ./...
-go vet ./...
-# Without cgo every system adapter has a second version, and Windows has its own.
-CGO_ENABLED=0 GOOS=darwin go vet ./...
-CGO_ENABLED=0 GOOS=windows go vet ./...
+# Each system has its own adapters, so both are checked from either.
+GOOS=darwin go vet ./...
+GOOS=windows go vet ./...
 
 # The repository checks are among the tests: prose, operating system use and the README's first line.
 if [ "${1:-}" = full ]; then
-    go test -race -count=1 ./...
+    # On Windows the race detector itself needs cgo; on macOS it does not.
+    race_cgo=0
+    if [ "$(go env GOOS)" = windows ]; then race_cgo=1; fi
+    CGO_ENABLED=$race_cgo go test -race -count=1 ./...
 else
-    packages=$(go list ./... | grep -v -e '/internal/platform/objcbridge$' -e '/internal/platform/systemadapter$')
-    # shellcheck disable=SC2086 # one argument for each package
-    go test -count=1 $packages
+    go test -count=1 ./...
 fi
 
 # golangci-lint ignores an unknown setting rather than refusing it, so a misspelt key would
