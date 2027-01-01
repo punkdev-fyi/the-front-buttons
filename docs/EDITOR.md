@@ -16,11 +16,11 @@ the-front-buttons -open-editor
 
 which asks the running daemon for a link and opens it in your browser. The
 session lasts until the browser closes, and survives the daemon restarting. On
-macOS the install script puts the binary in
+macOS the install script puts the binary inside an application in
 `~/Library/Application Support/the-front-buttons/bin`, so from a terminal:
 
 ```bash
-"$HOME/Library/Application Support/the-front-buttons/bin/the-front-buttons" -open-editor
+"$HOME/Library/Application Support/the-front-buttons/bin/The Front Buttons.app/Contents/MacOS/the-front-buttons" -open-editor
 ```
 
 ## Render like deck

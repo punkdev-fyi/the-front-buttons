@@ -236,6 +236,21 @@ const (
 	tfiiNeckRun  = 7.0
 )
 
+// drawThymeTile fills the box with the tile tfii's icon and the application's
+// own share: near black violet, rounded, and edged in violet.
+func drawThymeTile(box glyphBox) {
+	sizePixels := math.Round(float64(box.size))
+	outline := math.Max(1, math.Round(sizePixels/tfiiOutlineDivisor)) / sizePixels
+
+	edge := box.newRasterizer()
+	box.roundedSquare(edge, 0, tfiiCornerRadius)
+	box.fill(edge, rgb(thymeOutlinePacked))
+
+	tile := box.newRasterizer()
+	box.roundedSquare(tile, outline, tfiiCornerRadius-outline)
+	box.fill(tile, rgb(thymePanelPacked))
+}
+
 // drawTfiiIcon draws tfii's icon filling the box: a near black violet tile
 // edged in violet, and on it a neon violet interrobang drawn as shapes, never
 // from a font: a question mark's hook, an exclamation mark's bar that is also
@@ -245,15 +260,7 @@ func drawTfiiIcon(box glyphBox) {
 	sizePixels := math.Round(float64(box.size))
 	pixels := func(count float64) float64 { return count / sizePixels }
 
-	outline := pixels(math.Max(1, math.Round(sizePixels/tfiiOutlineDivisor)))
-
-	edge := box.newRasterizer()
-	box.roundedSquare(edge, 0, tfiiCornerRadius)
-	box.fill(edge, rgb(thymeOutlinePacked))
-
-	tile := box.newRasterizer()
-	box.roundedSquare(tile, outline, tfiiCornerRadius-outline)
-	box.fill(tile, rgb(thymePanelPacked))
+	drawThymeTile(box)
 
 	strokePixels := math.Max(1, math.Round(sizePixels/tfiiStrokeDivisor))
 	stroke := pixels(strokePixels)

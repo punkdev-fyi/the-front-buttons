@@ -48,7 +48,7 @@ Windows, and the macOS permission for key presses, are in
 Press an `open_editor` key on the deck, or run:
 
 ```bash
-"$HOME/Library/Application Support/the-front-buttons/bin/the-front-buttons" -open-editor
+"$HOME/Library/Application Support/the-front-buttons/bin/The Front Buttons.app/Contents/MacOS/the-front-buttons" -open-editor
 ```
 
 ## More

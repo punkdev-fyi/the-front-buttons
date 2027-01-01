@@ -90,6 +90,11 @@ jobs:
           go build -o the-front-buttons-check ./cmd/the-front-buttons
           if scripts/install-macos.sh /no/such/the-front-buttons; then exit 1; fi
           ./the-front-buttons-check -print-launch-agent | plutil -lint -
+          ./the-front-buttons-check -write-application "$RUNNER_TEMP/The Front Buttons.app"
+          plutil -lint "$RUNNER_TEMP/The Front Buttons.app/Contents/Info.plist"
+          iconutil -c iconset "$RUNNER_TEMP/The Front Buttons.app/Contents/Resources/FrontButtons.icns" -o "$RUNNER_TEMP/icon.iconset"
+          codesign --force --sign - "$RUNNER_TEMP/The Front Buttons.app"
+          codesign --verify --strict "$RUNNER_TEMP/The Front Buttons.app"
 
       - name: Windows install script refuses a missing binary, and the task parses
         if: runner.os == 'Windows'

@@ -38,6 +38,10 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Added
 
+- On macOS the daemon is installed as an application, The Front Buttons, with the
+  banner's nine keys as its icon, so macOS no longer shows a blank one beside it. The
+  first install of this kind needs Accessibility, and control of Spotify, allowed once
+  more. `-write-application` writes it.
 - An empty tile's form in the editor offers the groups that fit from that tile, so
   a group can be placed without dragging.
 - Groups holding keys that do not work on Windows are marked there, as the keys

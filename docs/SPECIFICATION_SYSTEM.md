@@ -96,6 +96,7 @@ cgo off.
   granted, then restart by itself to use it.
 - **MUST NOT** read keystrokes or the contents of windows.
 - **MUST** keep the permission across installs signed with the person's own certificate.
+- **MUST** say, when macOS asks whether the daemon may control Spotify, what it is for.
 
 ## 6. Log and counters
 
@@ -123,6 +124,13 @@ cgo off.
   machine.
 - **MUST** have the install scripts take the start up definition from the program itself, so
   it is written once.
+- **MUST** install on macOS as an application, The Front Buttons, so that it has its name
+  and its icon wherever macOS lists it, such as Privacy and Security. It **MUST NOT**
+  appear in the Dock or have a menu bar.
+- **MUST** have the program write that application itself, its name, identifier, version
+  and icon, so each is written once.
+- **MUST** put the new application in place only once it is complete and signed, and
+  remove the bare program that earlier installs left.
 - **MUST** refuse to install a Windows build that would keep a console window open.
 - **MUST** leave the configuration, log and secrets in place when uninstalled.
 - **MUST** accept these options:
@@ -134,5 +142,15 @@ cgo off.
 | `-editor-port` | Names the editor's port |
 | `-stop` | Blanks the deck and stops the daemon, on Windows |
 | `-print-launch-agent`, `-print-scheduled-task`, `-user` | Print the start up definitions the install scripts use |
+| `-write-application` | Writes the macOS application, holding this program, to a folder that does not exist yet |
 | `-print-name` | Prints the product's name |
 | `-accessibility-check` | Exits 0 if macOS trusts the program for Accessibility, 1 if not |
+
+## 8. The application's icon
+
+- **MUST** be the product's mark as the banner draws it: nine keys, three by three, with
+  the second, sixth and seventh lit and the rest in outline, in `#F894F8`.
+- **MUST** sit on a rounded tile of `#12131C` with a rim of `#F59EF3`, and be clear outside
+  the tile. tfii's icon is made the same way, so the two read as a pair.
+- **MUST** be drawn afresh at each size macOS asks for, from 16 to 1024 pixels, rather
+  than scaled from one picture, so that its edges stay sharp.

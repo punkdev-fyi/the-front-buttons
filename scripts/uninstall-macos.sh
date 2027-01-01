@@ -23,16 +23,15 @@ if launchctl print "$domain/$label" >/dev/null 2>&1; then
 	launchctl bootout "$domain/$label"
 fi
 
-# Only the files this product installed are removed: the agent, and the copy
-# of the binary the install script runs it from.
+# Only the files this product installed are removed: the agent, the application
+# the install script runs it from, and the bare binary older installs left.
 if [[ -f "$plist_path" ]]; then
 	rm "$plist_path"
 fi
 
-installed_binary="$HOME/Library/Application Support/the-front-buttons/bin/the-front-buttons"
-if [[ -f "$installed_binary" ]]; then
-	rm "$installed_binary"
-	rmdir "$(dirname "$installed_binary")" 2>/dev/null || true
-fi
+install_directory="$HOME/Library/Application Support/the-front-buttons/bin"
+rm -rf "$install_directory/$("$1" -print-name).app"
+rm -f "$install_directory/the-front-buttons"
+rmdir "$install_directory" 2>/dev/null || true
 
 echo "Removed $label."

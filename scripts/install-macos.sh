@@ -4,9 +4,10 @@
 # person's own session. The property list comes from the binary itself, so the
 # label, the paths and the keys are written once, in Go.
 #
-# The binary is copied to a folder of its own and runs from there, so the agent
-# never depends on where it was built, which may be a temporary folder macOS
-# clears on restart. It is signed with the code signing certificate named
+# The binary writes itself out as an application, The Front Buttons, in a folder
+# of its own, and runs from there. So macOS has a name and an icon to show for
+# it, and the agent never depends on where it was built, which may be a
+# temporary folder macOS clears on restart. It is signed with the code signing certificate named
 # below if the keychain has one, so macOS keeps the Accessibility permission
 # across reinstalls; otherwise ad hoc, as before.
 #
@@ -32,16 +33,22 @@ fi
 
 source_binary="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 label="$("$source_binary" -print-launch-agent | plutil -extract Label raw -o - -)"
-binary="$install_directory/the-front-buttons"
-staged="$binary.new"
+application="$install_directory/$("$source_binary" -print-name).app"
+binary="$application/Contents/MacOS/the-front-buttons"
 
 mkdir -p "$install_directory"
-cp "$source_binary" "$staged"
 
-# Go signs its builds ad hoc with the identifier a.out, which is how the binary
-# would appear in System Settings, Privacy and Security, Accessibility, where
-# the key presses and window keys need it. Signing it again with the agent's own
-# label gives that entry a name a person can find. Ad hoc, macOS ties the
+# Made complete and signed in a folder beside the installed one, so a failure
+# here leaves the running copy as it was.
+staging_directory="$(mktemp -d "$install_directory/new.XXXXXX")"
+trap 'rm -rf "$staging_directory"' EXIT
+staged="$staging_directory/$(basename "$application")"
+"$source_binary" -write-application "$staged"
+plutil -lint "$staged/Contents/Info.plist" >/dev/null
+
+# Signed as the agent's own label, which is the application's identifier, so
+# the entry in System Settings, Privacy and Security, Accessibility, where the
+# key presses and window keys need it, stays one a person can find. Ad hoc, macOS ties the
 # permission to this exact build, so every rebuild needs granting again; signed
 # with a certificate, the permission follows the label and the certificate, and
 # a rebuild keeps it. The first signing with a new certificate may ask, once,
@@ -55,18 +62,11 @@ else
 		"self signed code signing certificate named \"$signing_identity\" in Keychain Access, then install again."
 fi
 
-# Moved into place rather than copied over, so a running copy keeps its own
-# file until it is stopped below.
-mv -f "$staged" "$binary"
+codesign --verify --strict "$staged"
 
-plist_text="$("$binary" -print-launch-agent)"
-printf '%s\n' "$plist_text" | plutil -lint - >/dev/null
-log_path="$(printf '%s\n' "$plist_text" | plutil -extract StandardErrorPath raw -o - -)"
 agents_directory="$HOME/Library/LaunchAgents"
 plist_path="$agents_directory/$label.plist"
 domain="gui/$(id -u)"
-
-mkdir -p "$agents_directory" "$(dirname "$log_path")"
 
 # Replace a running copy rather than fail on it, so the script can be run again
 # after rebuilding.
@@ -87,6 +87,17 @@ if launchctl print "$domain/$label" >/dev/null 2>&1; then
 	fi
 fi
 
+# Nothing is running now, so the new application takes the old one's place. The
+# bare binary is what installs before this one left.
+rm -rf "$application"
+mv "$staged" "$application"
+rm -f "$install_directory/the-front-buttons"
+
+plist_text="$("$binary" -print-launch-agent)"
+printf '%s\n' "$plist_text" | plutil -lint - >/dev/null
+log_path="$(printf '%s\n' "$plist_text" | plutil -extract StandardErrorPath raw -o - -)"
+
+mkdir -p "$agents_directory" "$(dirname "$log_path")"
 printf '%s\n' "$plist_text" >"$plist_path"
 launchctl bootstrap "$domain" "$plist_path"
 

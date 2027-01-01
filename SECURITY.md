@@ -126,6 +126,8 @@ window on the taskbar does the key launch it through `ShellExecuteW`.
   the clipboard, and what is read is never logged or kept
   (`clipboard_purego_darwin.go`, `clipboard_windows.go`).
 
+On macOS the daemon is installed as an application whose `Info.plist` names it
+and says why it controls Spotify. It opens no window and is not in the Dock.
 Installs signed with the person's own code signing certificate keep the
 Accessibility grant across reinstalls; ad hoc signed ones need it granted again
 (`docs/SETUP.md`, Key presses on macOS).

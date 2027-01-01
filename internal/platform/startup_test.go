@@ -204,3 +204,41 @@ func TestScheduledTaskXML_DeclaresNoEncoding(t *testing.T) {
 		t.Error("want no XML declaration, which Task Scheduler refuses when its encoding is not UTF-16")
 	}
 }
+
+// TestApplicationInfo_NamesTheApplicationAndKeepsItOutOfTheDock: what macOS
+// reads from the application (SPECIFICATION_SYSTEM.md, sections 5 and 7).
+func TestApplicationInfo_NamesTheApplicationAndKeepsItOutOfTheDock(t *testing.T) {
+	t.Parallel()
+
+	entries := plistEntries(t, platform.ApplicationInfo("v0.1.1-0.20270101181225-6972a9701d55+dirty"))
+
+	want := map[string]string{
+		"CFBundleName":               platform.ProductDisplayName,
+		"CFBundleDisplayName":        platform.ProductDisplayName,
+		"CFBundleIdentifier":         platform.LaunchAgentLabel,
+		"CFBundleExecutable":         platform.ProductIdentifier,
+		"CFBundleIconFile":           platform.ApplicationIconName,
+		"CFBundlePackageType":        "APPL",
+		"CFBundleShortVersionString": "0.1.1",
+		"CFBundleVersion":            "0.1.1",
+		"LSBackgroundOnly":           plistTrue,
+	}
+
+	for key, wantValue := range want {
+		if entries[key] != wantValue {
+			t.Errorf("%s: want %q, got %q", key, wantValue, entries[key])
+		}
+	}
+
+	if !strings.Contains(entries["NSAppleEventsUsageDescription"], "Spotify") {
+		t.Errorf("want macOS told what controlling Spotify is for, got %q", entries["NSAppleEventsUsageDescription"])
+	}
+}
+
+func TestApplicationInfo_GivesAnUntaggedBuildAVersionMacOSAccepts(t *testing.T) {
+	t.Parallel()
+
+	if got := plistEntries(t, platform.ApplicationInfo("development"))["CFBundleVersion"]; got != "0.0.0" {
+		t.Fatalf("want 0.0.0, got %q", got)
+	}
+}

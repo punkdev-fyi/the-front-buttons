@@ -149,3 +149,21 @@ level.
 responses carrying fields the client does not read (`id`, `head_branch`,
 `total_count`); `TestLatestRun_CategorisesEveryOtherFailure` covers malformed,
 oversized and empty responses.
+
+## DV5: finished work is committed and pushed by the agent
+
+Recorded 1 January 2027. It replaces the closing note of DV2.
+
+**Rule departed from:** datum 0.1, "The agent **MUST NOT** perform any git write
+operation".
+
+**What is done instead:** each finished batch is committed and pushed to `main`, with
+one message, through the hooks and with no co-author trailer. Force pushes, rewriting
+history and tags still need asking for.
+
+**Author's decision:** in the author's words, "you're also supposed to do the commits
+yourself", given on 1 January 2027.
+
+**Covering check:** the hooks run every check before a commit and before a push.
+
+**Closes when:** the author withdraws it.

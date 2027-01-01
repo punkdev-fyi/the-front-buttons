@@ -104,6 +104,8 @@ func run() int {
 		"print the Windows logon task definition for this binary, then exit")
 	taskUser := flag.String("user", "", "the account the logon task runs as, with -print-scheduled-task")
 	printName := flag.Bool("print-name", false, "print the product's display name, the logon task's name, then exit")
+	applicationPath := flag.String("write-application", "",
+		"write the macOS application, holding this binary, to a folder that does not exist yet, then exit")
 	accessibilityCheck := flag.Bool(systemadapter.AccessibilityCheckFlag, false,
 		"exit zero if macOS trusts this binary for Accessibility, one if not")
 	openEditorFlag := flag.Bool("open-editor", false,
@@ -118,6 +120,10 @@ func run() int {
 	if status, answered := answerOneShot(*accessibilityCheck, *printName, *printLaunchAgent, *printScheduledTask,
 		*taskUser); answered {
 		return status
+	}
+
+	if *applicationPath != "" {
+		return printApplication(*applicationPath)
 	}
 
 	if *openEditorFlag {

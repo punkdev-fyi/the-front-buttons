@@ -49,9 +49,11 @@ Neither needs administrator rights. Build the binary first, then on macOS:
 scripts/install-macos.sh ./the-front-buttons
 ```
 
-This copies the binary to `~/Library/Application Support/the-front-buttons/bin`,
-installs a per user login agent that runs it from there, and starts it, so the
-agent never depends on where the binary was built. `scripts/uninstall-macos.sh`
+This puts an application, The Front Buttons, holding the binary, in
+`~/Library/Application Support/the-front-buttons/bin`, installs a per user login
+agent that runs it from there, and starts it, so the agent never depends on
+where the binary was built. The application has no window and no place in the
+Dock; it gives macOS a name and an icon to show. `scripts/uninstall-macos.sh`
 removes both. On Windows, in PowerShell:
 
 ```powershell
@@ -94,7 +96,12 @@ build, so after each install it needs granting again:
 A daemon run from a terminal rather than the login agent stops instead of
 restarting, and says so in its log.
 
-The install script signs the binary as `io.github.thescottbot.the-front-buttons`.
+The install script signs the application as `io.github.thescottbot.the-front-buttons`.
+
+Installs before January 2027 were a bare binary, which macOS counts as another
+program. The first install as an application needs the permission granted once
+more, and Spotify's keys ask again too. Remove the old the-front-buttons entry;
+the new one is The Front Buttons, with its icon.
 
 To keep the permission across reinstalls, sign with a certificate of your own,
 once:

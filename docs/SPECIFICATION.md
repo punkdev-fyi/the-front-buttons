@@ -19,7 +19,7 @@ what it replaces; section 9 lists what the files below replace in this one.
 | [SPECIFICATION_KEYS.md](SPECIFICATION_KEYS.md) | Every key kind and preset |
 | [SPECIFICATION_APP_KEYS.md](SPECIFICATION_APP_KEYS.md) | The keys of JetBrains IDEs, GitKraken, Claude, ChatGPT and VS Code |
 | [SPECIFICATION_EDITOR.md](SPECIFICATION_EDITOR.md) | The editor |
-| [SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md) | purego and the system's libraries, the configuration file, secrets, the network, the log and installing |
+| [SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md) | purego and the system's libraries, the configuration file, secrets, the network, the log, installing and the application's icon |
 
 ## What this specification is not
 
@@ -516,3 +516,19 @@ test that failed first:
 | TF29 | A shortcut's own label named punctuation keys, such as ⌘LeftBracket |
 | TF30 | A group could be placed only by dragging, and was not marked where its keys do not work |
 | TF31 | Icons that could not be drawn, and configuration reloads, were not counted |
+
+## 11. Amendments, 1 January 2027: an application with an icon
+
+The daemon was installed on macOS as a bare program file, which cannot have an icon, so
+macOS showed a blank one beside its name. It is now installed as an application.
+Packaging it for other people stays out of scope, as TE10 says.
+
+| File | Added |
+|---|---|
+| SPECIFICATION_SYSTEM.md, 5 | What macOS is told when it asks about controlling Spotify |
+| SPECIFICATION_SYSTEM.md, 7 | The application, what writes it, and `-write-application` |
+| SPECIFICATION_SYSTEM.md, 8 | The icon |
+
+macOS keeps permissions by application, so the first install of this kind needs
+Accessibility, and control of Spotify, allowed once more. Later installs signed with
+the same certificate keep them.
