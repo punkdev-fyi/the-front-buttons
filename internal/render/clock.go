@@ -22,7 +22,7 @@ const (
 	clockForegroundPacked = thymeTextPacked
 	clockLabelPacked      = thyme.DimText
 	// clockDatePacked is Thyme's date, a clear step dimmer than the time.
-	clockDatePacked = 0xe48be6
+	clockDatePacked = thyme.SecondaryText
 	// clockDateInsetHundredths is how far a date part and its word sit in
 	// from their key's edges.
 	clockDateInsetHundredths = 8

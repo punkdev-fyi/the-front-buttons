@@ -164,7 +164,8 @@ The colours shared with Thyme, tfii and the other punkdev tools come from one pl
   `thyme`, at version 1.1.0. The version is named because the theme's own
   specification asks every tool that uses it to say which it uses.
 - **MUST** use `PanelFill`, `PrimaryText` and `OutlineColour` for the clock keys, tfii's icon
-  and the application's icon, and `DimText` for the clocks' labels.
+  and the application's icon, `DimText` for the clocks' labels, and `SecondaryText` for
+  the date.
 - **MUST** hold the editor's dark look to the same module:
 
 | Role | From the theme |
