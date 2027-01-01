@@ -25,7 +25,7 @@ checked in already.
 ## 1. Get the code
 
 ```powershell
-git clone https://github.com/TheScottBot/the-front-buttons.git
+git clone https://github.com/punkdev-fyi/the-front-buttons.git
 cd the-front-buttons
 ```
 
