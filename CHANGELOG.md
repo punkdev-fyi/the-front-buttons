@@ -7,7 +7,19 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ## Unreleased
 
+### Removed
+
+- cgo, and with it go-hid, hidapi and the project's own Objective-C. macOS is
+  called through purego alone, and building needs Go and no C compiler. The deck
+  driver and every macOS adapter had run beside their cgo versions since November.
+  `platform_bridge: purego` still loads and does nothing; `platform_bridge: cgo`
+  is refused. The `platform bridge` log lines are gone.
+
 ### Added
+
+- The specification covers everything built so far, in five files beside
+  `docs/SPECIFICATION.md`, which lists them and what each replaces.
+- A repository check refuses `import "C"` in any package.
 
 - `tfii_search` summons the search panel of tfii, the author's tool for
   finding what is open, by opening `tfii://summon` through the same link
@@ -77,6 +89,9 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Fixed
 
+- Quitting an application, moving between JetBrains windows and reading the Dock no
+  longer miss a running application when macOS briefly answers that it does not
+  exist.
 - Security: Go 1.27.5, fixing GO-2026-7052, excessive CPU use in `net/http`
   that `govulncheck` traces to code the daemon calls.
 

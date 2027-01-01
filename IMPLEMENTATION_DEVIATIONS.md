@@ -1,7 +1,8 @@
 # Implementation deviations
 
 Every departure from a contract, from the project specification, or from the
-engineering datum (version 2, 20 September 2026). Each entry gives the rule,
+engineering datum (version 3.1, 1 January 2027; version 2, 20 September 2026, for
+DV1 to DV4). Each entry gives the rule,
 what is done instead, the reason, the author's decision and the covering test.
 
 ## DV1: building ahead of the hardware experiments

@@ -1,11 +1,25 @@
 # The Front Buttons Specification
 
-Status: Draft
-Applies: Engineering datum version 2, 20 September 2026
-Optional modules applied: none. Module A is not applied because the project writes no C: hidapi arrives through cgo as a recorded dependency (datum 0.13), not as project code. Module B is not applied because there is one product. If the browser tab extension (excluded below) is built later, Module B is reconsidered then, because a daemon and an extension implementing one protocol is exactly its case.
+Status: In force. First written 11 November 2026; amended 1 January 2027
+Applies: Engineering datum version 3.1, 1 January 2027. Work before 1 January 2027 was done under version 2
+Optional modules applied: none. Module A is not applied because the project holds no C and depends on none ([SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md), section 1). Module B is not applied because there is one product. If the browser tab extension (excluded below) is built later, Module B is reconsidered then, because a daemon and an extension implementing one protocol is exactly its case.
 Implementation log: `IMPLEMENTATION_LOG.md`
 Deviation record: `IMPLEMENTATION_DEVIATIONS.md`
-Identifiers: phases TE1 to TE10, decisions TD1 to TD9, findings TF1 onward
+Identifiers: phases TE1 to TE10, decisions TD1 to TD13, findings TF1 onward
+
+## The contract's files
+
+These are read together, as one specification. Where two disagree, the newer says
+what it replaces; section 8 lists what the files below replace in this one.
+
+| File | Holds |
+|---|---|
+| This file | The product, the design rules, the phases it was built in, and the amendments |
+| [SPECIFICATION_DECK.md](SPECIFICATION_DECK.md) | The deck, pages, app screens, the dashboard, presses and how a key looks |
+| [SPECIFICATION_KEYS.md](SPECIFICATION_KEYS.md) | Every key kind and preset |
+| [SPECIFICATION_APP_KEYS.md](SPECIFICATION_APP_KEYS.md) | The keys of JetBrains IDEs, GitKraken, Claude, ChatGPT and VS Code |
+| [SPECIFICATION_EDITOR.md](SPECIFICATION_EDITOR.md) | The editor |
+| [SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md) | purego and the system's libraries, the configuration file, secrets, the network, the log and installing |
 
 ## What this specification is not
 
@@ -428,3 +442,34 @@ Logs carry brick kind, page and position, never URLs (they can contain chat part
 | Duplicate code linter threshold | Checks | Author, TE1 | No |
 | Toolchain, golangci-lint and dependency versions | Tooling | Plan, datum 0.13 | No |
 | Reference implementations exist at the exact paths in the datum | Plan | Plan | No |
+
+## 8. Amendments, 1 January 2027
+
+The files beside this one were written from what the software does, as everything
+in them was built before it was specified. The sections above stay as the record
+of the first version. These statements in them no longer hold:
+
+| Section | It said | Now |
+|---|---|---|
+| Opening | hidapi arrives through cgo | There is no C. macOS is called through purego and Windows through its own DLLs (SPECIFICATION_SYSTEM.md, 1) |
+| 1, Settled | cgo is acceptable on both machines | cgo is not used (SPECIFICATION_SYSTEM.md, 1) |
+| 1, In scope | Three kinds, and presets for Discord, Teams, D&D Beyond and Roll20 | The kinds and presets in SPECIFICATION_KEYS.md and SPECIFICATION_APP_KEYS.md |
+| 2, Package layout | The listed packages, hidtransport being the only cgo package | More packages exist. The rules on who may depend on whom still hold, and operating system code may also be in `internal/platform/objcbridge` |
+| 2, Brick framework | The brick reference is generated into `README.md` | It is generated into `docs/BRICKS.md` |
+| 2, Bricks in scope | `pipeline_status` opens the latest failing run | It opens the newest run, the one it shows (SPECIFICATION_KEYS.md, 6) |
+| 2, Editor | A token for each launch guards changes | Every page also needs a session, and the port stays the same (SPECIFICATION_EDITOR.md, 1) |
+| 3, TD3 | A Go wrapper over hidapi | The system's own HID calls (SPECIFICATION_SYSTEM.md, 1) |
+| 4, Experiment 4, and TE1 | Build with cgo, on runners with a C toolchain | Build with cgo off |
+| 5, TE6 | The adapter chosen by TD3 | As TD3 above |
+
+### Findings
+
+Found while writing these files:
+
+| ID | Finding | Evidence | Status |
+|---|---|---|---|
+| TF13 | This file said the project wrote no C, while seven macOS adapters held Objective-C | The cgo files in `internal/platform/systemadapter` before this change | Fixed: removed, and a check refuses any more |
+| TF14 | A badge disappears from its key for about two seconds when one reading of the Dock fails | The daemon's log, 12 November 2026 to 1 January 2027: 191 failed readings, through cgo and purego alike | TF17's fix covers finding the Dock, the likely cause. Open until the log shows the failures gone |
+| TF15 | `mural_voting` accepts `votes: 0` and gives three votes, where 0 reads as none | The field's bounds in `docs/BRICKS.md` | Open |
+| TF16 | The changelog for 0.1.0 says a key held for half a second flashes in the editor, and lists Roll20 as having no preset | `web/live.ts`; the `roll20_campaign` preset | The software is right. The changelog is history and is left as it was |
+| TF17 | Quitting an application, moving between JetBrains windows and finding the Dock could miss a running application: macOS now and then answers, for a millisecond or two, that running applications do not exist | 11 of about 20,000 listings on the arm64 Mac, 1 January 2027, returned 53 to 110 of about 118 applications | Fixed: a process with no answer is asked about again, and an empty lookup by bundle identifier is checked against the full list |
