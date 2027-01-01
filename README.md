@@ -33,7 +33,7 @@ CGO_ENABLED=0 go run ./cmd/the-front-buttons
 To have it start at login on macOS:
 
 ```bash
-CGO_ENABLED=0 go build -o the-front-buttons ./cmd/the-front-buttons
+scripts/build-macos.sh
 ```
 
 ```bash
@@ -83,6 +83,21 @@ git config core.hooksPath .githooks
 They run `build.sh` before each commit and push. They also want commit messages
 written as `type(scope): summary` with a short body, refuse attribution lines,
 and push only `main` and tags.
+
+### With mise
+
+[mise](https://mise.jdx.dev) is optional. It fetches the right Go and gives each job
+one command. Install it with `brew install mise`, then run `mise trust` here once.
+
+| Command | What it does |
+|---|---|
+| `mise run check` | Every check, then the build |
+| `mise run hooks` | Turns on the git hooks |
+| `mise run build` | Builds the program, on macOS |
+| `mise run install` | Builds it, then installs it on this Mac and starts it, after asking |
+
+Each task only calls a script. The linters stay with `tools/go.mod`, which Go reads.
+On Windows, use the scripts in [docs/SETUP.md](docs/SETUP.md).
 
 ## Where it came from
 

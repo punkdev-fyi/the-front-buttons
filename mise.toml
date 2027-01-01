@@ -1,0 +1,28 @@
+# One command for each everyday job, for mise (https://mise.jdx.dev). `mise tasks`
+# lists them. Each only calls the project's own scripts, which hold the steps and
+# work without mise.
+#
+# The linters, the duplicate code finder and esbuild are not listed: tools/go.mod
+# pins them, and Go fetches them. go.mod names the same Go, which continuous
+# integration reads from there and internal/repositorychecks checks.
+
+[tools]
+go = "1.27.5"
+
+[tasks.check]
+description = "Run every check, then build"
+run = "./build.sh"
+
+[tasks.hooks]
+description = "Turn on the git hooks, once per clone"
+run = "git config core.hooksPath .githooks"
+
+[tasks.build]
+description = "Build the program, on macOS"
+run = "scripts/build-macos.sh"
+
+[tasks.install]
+description = "Build it, then install it on this Mac and start it"
+confirm = "This replaces The Front Buttons on this Mac and starts it again. Ready?"
+depends = ["build"]
+run = "scripts/install-macos.sh ./the-front-buttons"

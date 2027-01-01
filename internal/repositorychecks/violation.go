@@ -39,6 +39,9 @@ const (
 	// RuleWindowsVisibleProcess reports a program started on Windows other than
 	// through the hidden program helper, which would flash a console window.
 	RuleWindowsVisibleProcess RuleName = "windows-visible-process"
+	// RuleToolVersion reports mise and continuous integration using different
+	// versions of a tool.
+	RuleToolVersion RuleName = "tool-version"
 )
 
 // Violation is one breach of a repository rule at a place in the tree.
