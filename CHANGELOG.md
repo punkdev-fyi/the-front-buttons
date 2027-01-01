@@ -7,6 +7,12 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ## Unreleased
 
+### Added
+
+- The README shows an app's key held and the deck changing to that app's keys, with
+  invented apps, repositories, badges and music. `scripts/record-demo.sh`, or
+  `mise run demo`, makes it again.
+
 ### Changed
 
 - The colours shared with Thyme and tfii come from the Thyme theme's own Go module,

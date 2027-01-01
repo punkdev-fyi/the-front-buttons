@@ -26,3 +26,7 @@ description = "Build it, then install it on this Mac and start it"
 confirm = "This replaces The Front Buttons on this Mac and starts it again. Ready?"
 depends = ["build"]
 run = "scripts/install-macos.sh ./the-front-buttons"
+
+[tasks.demo]
+description = "Remake the README's demonstration from invented apps and keys"
+run = "scripts/record-demo.sh"

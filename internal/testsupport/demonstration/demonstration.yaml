@@ -1,0 +1,49 @@
+# The deck the README's demonstration shows. Every application, repository and
+# address here is invented.
+schema_version: 1
+pages:
+  - name: Morning
+    keys:
+      - {row: 0, column: 0, kind: open_application, parameters: {application: com.example.mossmail, label: Mossmail, use_app_icon: true, show_notifications: true}}
+      - {row: 0, column: 1, kind: open_application, parameters: {application: com.example.pondchat, label: Pondchat, use_app_icon: true, show_notifications: true}}
+      - {row: 0, column: 2, kind: open_application, parameters: {application: com.example.inkpot, label: Inkpot, use_app_icon: true}}
+      - {row: 0, column: 3, kind: open_application, parameters: {application: com.example.crumbly, label: Crumbly, use_app_icon: true}}
+      - {row: 0, column: 4, kind: open_url, parameters: {url: "https://tickets.example", label: Tickets, icon: ticket, background: "#31436b"}}
+      - {row: 0, column: 5, kind: open_url, parameters: {url: "https://calendar.example", label: Calendar, icon: calendar, background: "#31436b"}}
+      - {row: 0, column: 6, kind: spotify_album, parameters: {label: Music}}
+      - {row: 0, column: 7, kind: spotify_play_pause, parameters: {}}
+      - {row: 1, column: 0, kind: pipeline_status, parameters: {repository: moss-and-fern/kettle, workflow: ci.yml, branch: main, credential: invented, label: kettle}}
+      - {row: 1, column: 1, kind: pipeline_status, parameters: {repository: moss-and-fern/saucer, workflow: ci.yml, branch: main, credential: invented, label: saucer}}
+      - {row: 1, column: 2, kind: pipeline_status, parameters: {repository: moss-and-fern/teaspoon, workflow: ci.yml, branch: main, credential: invented, label: teaspoon}}
+      - {row: 1, column: 3, kind: open_application, parameters: {application: com.example.teapot, label: Teapot, use_app_icon: true, app_screen: true}}
+      - {row: 1, column: 4, kind: open_url, parameters: {url: "https://recipes.example", label: Recipes, icon: book, background: "#31436b"}}
+      - {row: 1, column: 5, kind: open_url, parameters: {url: "https://garden.example", label: Garden, icon: plant-2, background: "#31436b"}}
+      - {row: 1, column: 6, kind: spotify_previous, parameters: {icon: player-skip-back}}
+      - {row: 1, column: 7, kind: spotify_next, parameters: {icon: player-skip-forward}}
+      - {row: 2, column: 0, kind: press_shortcut, parameters: {key: "4", shift: true, command: true, label: Capture, icon: camera, background: "#5b3a6e"}}
+      - {row: 2, column: 1, kind: press_shortcut, parameters: {key: M, shift: true, command: true, label: Mute, icon: microphone-off, background: "#5b3a6e"}}
+      - {row: 2, column: 2, kind: press_shortcut, parameters: {key: V, shift: true, command: true, label: Camera, icon: video, background: "#5b3a6e"}}
+      - {row: 2, column: 3, kind: press_shortcut, parameters: {key: T, shift: true, command: true, label: Lights, icon: bulb, background: "#5b3a6e"}}
+      - {row: 2, column: 4, kind: open_url, parameters: {url: "https://maps.example", label: Maps, icon: map, background: "#31436b"}}
+      - {row: 2, column: 5, kind: open_url, parameters: {url: "https://weather.example", label: Weather, icon: cloud, background: "#31436b"}}
+      - {row: 2, column: 6, kind: brightness, parameters: {level: 30, icon: brightness-half}}
+      - {row: 2, column: 7, kind: deck_off, parameters: {icon: moon}}
+      - {row: 3, column: 3, kind: page_marker, parameters: {}}
+  - name: Evening
+    keys:
+      - {row: 0, column: 0, kind: page_marker, parameters: {}}
+  - name: Teapot
+    application: com.example.teapot
+    keys:
+      - {row: 0, column: 1, kind: press_shortcut, parameters: {key: R, control: true, label: Run, icon: player-play, background: "#1f6f4a"}}
+      - {row: 0, column: 2, kind: press_shortcut, parameters: {key: D, control: true, label: Debug, icon: bug, background: "#1f6f4a"}}
+      - {row: 0, column: 3, kind: press_shortcut, parameters: {key: T, control: true, label: Tests, icon: test-pipe, background: "#1f6f4a"}}
+      - {row: 0, column: 4, kind: press_shortcut, parameters: {key: F2, command: true, label: Stop, icon: player-stop, background: "#8a2f3c"}}
+      - {row: 1, column: 0, kind: press_shortcut, parameters: {key: F, shift: true, command: true, label: Search, icon: search, background: "#2b5c8a"}}
+      - {row: 1, column: 1, kind: press_shortcut, parameters: {key: O, command: true, label: Open file, icon: code, background: "#2b5c8a"}}
+      - {row: 1, column: 2, kind: press_shortcut, parameters: {key: B, command: true, label: Bookmark, icon: bookmark, background: "#2b5c8a"}}
+      - {row: 1, column: 3, kind: press_shortcut, parameters: {key: F6, shift: true, label: Rename, icon: pencil, background: "#8a5a1f"}}
+      - {row: 1, column: 4, kind: press_shortcut, parameters: {key: L, command: true, label: Tidy, icon: brush, background: "#8a5a1f"}}
+      - {row: 2, column: 0, kind: press_shortcut, parameters: {key: K, command: true, label: Commit, icon: git-commit, background: "#5b3a6e"}}
+      - {row: 2, column: 1, kind: press_shortcut, parameters: {key: B, shift: true, label: Branches, icon: git-branch, background: "#5b3a6e"}}
+      - {row: 2, column: 2, kind: press_shortcut, parameters: {key: F12, alt: true, label: Terminal, icon: terminal-2, background: "#3a3d52"}}
