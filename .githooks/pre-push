@@ -1,0 +1,40 @@
+#!/bin/sh
+# Only main is pushed, only as a fast forward. Checks new messages and builds the pushed commit.
+hook_name=pre-push
+. "$(git rev-parse --show-toplevel)/.githooks/library.sh"
+
+main_commit=""
+messages_after=""
+is_absent() { case $1 in *[!0]*) return 1 ;; esac; }
+
+while read -r local_ref local_id remote_ref remote_id; do
+    case $remote_ref in
+        refs/heads/main)
+            is_absent "$local_id" && refuse "deleting main"
+            main_commit=$local_id
+            range_start=$(git rev-list --max-parents=0 "$local_id" | tail -1)
+            if ! is_absent "$remote_id"; then
+                git cat-file -e "$remote_id^{commit}" 2>/dev/null ||
+                    refuse "the remote's main has commits that are not here: fetch and rebase first"
+                git merge-base --is-ancestor "$remote_id" "$local_id" ||
+                    refuse "this would overwrite commits on the remote's main: rebase first"
+                range_start=$remote_id
+                messages_after=$remote_id
+            fi
+            ;;
+        refs/tags/*) ;;
+        *) is_absent "$local_id" || refuse "only main and tags are pushed, not $remote_ref" ;;
+    esac
+done
+[ -n "$main_commit" ] || exit 0
+
+commits=$(git rev-list --reverse "$range_start..$main_commit")
+# Nothing after the first commit means nothing to check.
+[ -n "$commits" ] || exit 0
+sh "$repository_root/.githooks/check-history.sh" "$main_commit" "$messages_after" || refuse "a commit message breaks the rules"
+copy_commit "$main_commit"
+say "checking main at $(git rev-parse --short "$main_commit")"
+build_copy
+(unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE && sh "$copy_directory/tree/.githooks/tests/test-hooks.sh") ||
+    refuse "the hook checks failed"
+say "every check passed"

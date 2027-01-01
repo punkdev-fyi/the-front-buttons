@@ -16,6 +16,23 @@ permissions:
   contents: read
 
 jobs:
+  hooks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, for the commit message rules.
+          fetch-depth: 0
+      - name: Test the git hooks
+        run: sh .githooks/tests/test-hooks.sh
+      # A pull request is checked up to its own head, not the merge commit made for it.
+      - name: Check commit messages
+        run: sh .githooks/check-history.sh "${PULL_REQUEST_HEAD:-HEAD}"
+        env:
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+
   checks:
     strategy:
       fail-fast: false
@@ -40,24 +57,11 @@ jobs:
             go.sum
             tools/go.sum
 
-      - name: Build (warnings as errors via vet)
-        run: |
-          go build ./...
-          go vet ./...
-
-      # Includes the repository checks: the prose and typography scan, the
-      # operating system use check and the README first line check. The race
+      # The same script the git hooks run: build, vet, every test under the race
+      # detector, the linters, duplicate code and the editor's script. The race
       # detector is Go's memory analysis for concurrent code (datum 0.10).
-      - name: Test with the race detector
-        run: go test -race ./...
-
-      # golangci-lint ignores an unknown setting rather than refusing it, so a
-      # misspelt key would silently switch a rule off; verify the file first.
-      - name: Verify the linter configuration
-        run: go tool -modfile=tools/go.mod golangci-lint config verify
-
-      - name: Lint (every linter, import layering, formatting)
-        run: go tool -modfile=tools/go.mod golangci-lint run ./...
+      - name: Every check and build
+        run: ./build.sh full
 
       # Datum Stage three: a short fuzz run on every change where a parser
       # exists. The configuration decoder parses a file a person edits by hand,
@@ -96,14 +100,3 @@ jobs:
           if ($LASTEXITCODE -ne 2) { exit 1 }
           [xml](./the-front-buttons-check.exe -print-scheduled-task -user 'CI\check' | Out-String) | Out-Null
           exit 0
-
-      # Bash on both runners, so the one script is the one definition of the
-      # check (Windows runners provide Git Bash).
-      - name: Duplicate code across packages
-        shell: bash
-        run: scripts/check-duplicate-code.sh
-
-      # The editor's script is generated from TypeScript by the pinned
-      # esbuild; this rebuilds it and fails if the served file has drifted.
-      - name: Editor script matches its TypeScript
-        run: scripts/check-editor-script.sh

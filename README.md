@@ -64,6 +64,25 @@ Press an `open_editor` key on the deck, or run:
 | [TESTING.md](TESTING.md) | Running the checks, every suite and gate |
 | [CHANGELOG.md](CHANGELOG.md) | What has changed |
 
+## Working on it
+
+This runs every check the git hooks run, and needs a POSIX shell, which Git for
+Windows includes:
+
+```bash
+./build.sh
+```
+
+Turn the git hooks on once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+They run `build.sh` before each commit and push. They also want commit messages
+written as `type(scope): summary` with a short body, refuse attribution lines,
+and push only `main` and tags.
+
 ## Where it came from
 
 Written from the project specification, [docs/SPECIFICATION.md](docs/SPECIFICATION.md),

@@ -6,6 +6,14 @@ root with Go 1.27.5; nothing here needs a Stream Deck attached.
 ## Running the checks
 
 ```bash
+./build.sh
+```
+
+That is what the git hooks run before each commit and push. `./build.sh full`, which
+CI runs, adds the race detector and the two packages named under Testing
+deviations. The checks can also be run one at a time:
+
+```bash
 go test ./...
 ```
 
@@ -17,10 +25,10 @@ go tool -modfile=tools/go.mod golangci-lint run ./...
 scripts/check-duplicate-code.sh
 ```
 
-The first command includes the repository checks (prose and typography,
+The `go test` command includes the repository checks (prose and typography,
 operating system use, the README's first line, and the brick reference in
 `docs/BRICKS.md`).
-The second runs the linters, including the import layering rules. The third looks
+The next runs the linters, including the import layering rules. The last looks
 for duplicated code across every package. Checking tools are pinned in their own module under `tools/`, so they
 never enter the daemon's dependencies.
 
@@ -28,6 +36,8 @@ never enter the daemon's dependencies.
 
 | Suite | Command | Runs where |
 |---|---|---|
+| The git hooks: each message and push rule, against planted violations | `sh .githooks/tests/test-hooks.sh` | the `pre-push` hook; CI on ubuntu-24.04 |
+| Commit messages since the rules began, after `c2126b2` | `sh .githooks/check-history.sh HEAD` | the `pre-push` hook, on new commits; CI on ubuntu-24.04 |
 | Unit tests, with the race detector | `go test -race ./...` | locally; CI on macos-26 and windows-2025 |
 | Repository checks: prose and typography (Go string literals read as their values), operating system use, README first line; files named in `.gitignore` are skipped, and an ignore pattern the checks cannot read fails | included in the command above, as `internal/repositorychecks` | locally; CI on both runners |
 | Linters: every golangci-lint linter, import layering (depguard), formatting (gofmt, gofumpt, goimports) | `go tool -modfile=tools/go.mod golangci-lint run ./...` | locally; CI on both runners |
@@ -66,6 +76,10 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bin/golangci-lint run $(go list ./... | 
 
 ## Testing deviations
 
+- The git hooks leave out the tests of `internal/platform/objcbridge` and
+  `internal/platform/systemadapter`. Some compare two readings of a live desktop's
+  running applications and icons, and failed in 3 of 20 runs with nothing changed
+  on 1 January 2027. CI runs them on every push. Run them with `./build.sh full`.
 - The `DeckDevice` contract against the real adapter runs only with a deck
   attached and `THE_FRONT_BUTTONS_DECK_TESTS=1`; elsewhere, including CI, it is
   skipped with that reason. The watcher half of the adapter's contract runs
