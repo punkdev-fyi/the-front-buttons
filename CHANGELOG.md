@@ -77,6 +77,9 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Fixed
 
+- Security: Go 1.27.5, fixing GO-2026-7052, excessive CPU use in `net/http`
+  that `govulncheck` traces to code the daemon calls.
+
 - The countdown and private mode keys showed not_found on a board with no
   timer started or no private mode session, since Mural answers not found
   for those; a not found for anything but the board itself now reads as

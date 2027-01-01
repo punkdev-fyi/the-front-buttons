@@ -12,7 +12,7 @@ says otherwise.
 ## What you need
 
 - Windows 10 or 11 on 64 bit Intel or AMD.
-- Go 1.27.4 or later, from [go.dev/dl](https://go.dev/dl/). Check with
+- Go 1.27.5 or later, from [go.dev/dl](https://go.dev/dl/). Check with
   `go version`.
 - Git, to fetch the code. Check with `git version`.
 - The Stream Deck XL, plugged in.
