@@ -6,7 +6,7 @@
 #
 # Actions are pinned by commit hash, with the release tag beside each, so a moved
 # tag cannot change what runs here.
-name: ci
+name: CI
 
 on:
   push:
