@@ -1,5 +1,7 @@
 This is for the lions living in the wiry frames of my peripherals' bodies
 
+![the-front-buttons: A Stream Deck XL, without Elgato's software](docs/banner.svg)
+
 # The Front Buttons
 
 Your Elgato Stream Deck XL, driven straight over USB by one small Go daemon,
