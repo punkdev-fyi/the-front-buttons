@@ -255,19 +255,26 @@ lets forms go only to the editor itself, redirects included
 
 ## Limitations
 
-- Windows code is built, linted and unit tested on every change, but has not
-  yet run on a Windows machine.
+- Windows code is built, linted and unit tested on every change, and the daemon
+  has run on a Windows machine with the deck, but not every part of it has been
+  tried there: reading and writing the clipboard has not.
+  `docs/WINDOWS.md` lists what works.
 - The editor has not been checked with a screen reader.
-- Dependencies were checked with `govulncheck` on 13 November 2026: the only
-  finding, GO-2026-6859 in Go's own `net/http`, is fixed by Go 1.27.4, which the
-  build now requires, and the check on 1.27.4 found no vulnerabilities. Run
+- Dependencies, purego included, were checked with `govulncheck` on 1 January
+  2027, for macOS and Windows. Built with Go 1.27.4, the oldest version the
+  build accepts, it finds GO-2026-7052 in Go's own `net/http`, which Go 1.27.5
+  fixes; built with 1.27.5 it finds nothing. Run
   `go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...` to check again.
-  That check predates purego, which has not been checked since it was added.
-- The purego bridge has not yet driven the physical deck, nor acted on the
+- On macOS the purego bridge has driven the deck but has not yet acted on the
   desktop (key presses, quitting, raising windows, the clipboard); cgo stays
   the default until it has.
 
-## Reporting
+## Reporting a vulnerability
 
-Report a problem to the repository's owner privately rather than in a public
-issue.
+Report it privately at
+<https://github.com/punkdev-fyi/the-front-buttons/security/advisories/new>, or
+with "Report a vulnerability" on the repository's Security tab. Please do not
+open a public issue for it.
+
+Only the [latest release](https://github.com/punkdev-fyi/the-front-buttons/releases/latest)
+gets fixes.
