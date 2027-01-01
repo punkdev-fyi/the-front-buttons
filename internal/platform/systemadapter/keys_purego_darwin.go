@@ -13,8 +13,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// pureAccessibilityAskInterval is how often the watcher asks while it waits,
-// as the cgo adapter's accessibilityAskInterval is.
+// pureAccessibilityAskInterval is how often the watcher asks while it waits.
 const pureAccessibilityAskInterval = 2 * time.Second
 
 // The modifier flags and the event tap, from CGEventTypes.h and IOLLEvent.h.
@@ -26,8 +25,7 @@ const (
 	hidEventTap        uint32 = 0          // kCGHIDEventTap
 )
 
-// errPureKeyEventNotMade reports that macOS would not create the key events,
-// as the cgo adapter's errKeyEventNotMade does.
+// errPureKeyEventNotMade reports that macOS would not create the key events.
 var errPureKeyEventNotMade = errors.New("macOS did not create the key events")
 
 // keyFunctionNames are the C functions and constant the key presser binds,
@@ -134,8 +132,7 @@ func trustedThrough(binding func() (*keyFunctions, error)) bool {
 }
 
 // pureFreshProcessTrusted asks a new copy of this binary, which macOS judges
-// afresh, whether it is trusted, as the cgo adapter's freshProcessTrusted
-// does.
+// afresh, whether it is trusted.
 func pureFreshProcessTrusted(checkContext context.Context) bool {
 	binary, binaryError := os.Executable()
 	if binaryError != nil {

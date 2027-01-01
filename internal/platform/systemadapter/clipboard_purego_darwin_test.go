@@ -2,8 +2,8 @@
 package systemadapter
 
 import (
+	"context"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
@@ -11,7 +11,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// clipboardTexts are what every write must carry as the cgo adapter does:
+// clipboardTexts are what a write must carry, and what is kept of each:
 // empty, plain, accented, outside the Basic Multilingual Plane, long, and one
 // holding a NUL, which ends a C string.
 func clipboardTexts() map[string]string {
@@ -75,7 +75,7 @@ func (board testPasteboard) text() (string, bool) {
 	return text, found
 }
 
-func TestPureClipboard_PutsEachText_OnAPasteboard_AsTheCgoAdapterWould(t *testing.T) {
+func TestPureClipboard_PutsEachText_OnAPasteboard(t *testing.T) {
 	t.Parallel()
 
 	board := newTestPasteboard(t)
@@ -153,22 +153,7 @@ func TestPureClipboard_BindingAMissingName_ReportsTheBridgeUnavailable(t *testin
 	}
 }
 
-func TestClipboardAgreement_BothBridgesMakeAWriter(t *testing.T) {
-	t.Parallel()
-
-	cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) bool {
-		t.Helper()
-
-		return NewClipboardWriter(bridge) != nil
-	})
-
-	if !cgo || !purego {
-		t.Errorf("want a writer through each bridge, got cgo %v and purego %v", cgo, purego)
-	}
-}
-
-// generalPasteboardText reads the clipboard the person uses, through purego,
-// whichever bridge wrote it.
+// generalPasteboardText reads the clipboard the person uses.
 func generalPasteboardText(t *testing.T) (string, bool) {
 	t.Helper()
 
@@ -194,13 +179,10 @@ func generalPasteboardText(t *testing.T) (string, bool) {
 	return board.text()
 }
 
-// TestClipboardAgreement_EachBridgeWritesTheSameText writes the clipboard the
-// person uses, through each bridge in turn, and reads it back, then puts back
-// the plain text that was there. It acts on the desktop, so it runs alone.
-//
-//nolint:paralleltest // writes the one clipboard the desktop has
-func TestClipboardAgreement_EachBridgeWritesTheSameText(t *testing.T) {
-	actingAllowed(t)
+// restoreClipboardAfterwards puts back the plain text the clipboard held, if
+// any, when the test ends.
+func restoreClipboardAfterwards(t *testing.T) {
+	t.Helper()
 
 	saved, hadText := generalPasteboardText(t)
 
@@ -209,65 +191,29 @@ func TestClipboardAgreement_EachBridgeWritesTheSameText(t *testing.T) {
 			return
 		}
 
-		restoreError := newPureClipboardWriter().WriteClipboard(t.Context(), saved)
+		restoreError := newPureClipboardWriter().WriteClipboard(context.WithoutCancel(t.Context()), saved)
 		if restoreError != nil {
 			t.Errorf("putting back the clipboard's text: %v", restoreError)
 		}
 	})
-
-	for written, want := range clipboardTexts() {
-		cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) string {
-			t.Helper()
-
-			writeError := writeThrough(t, bridge, written)
-			if writeError != nil {
-				t.Fatalf("writing %q: %v", written, writeError)
-			}
-
-			got, _ := generalPasteboardText(t)
-
-			return got
-		})
-
-		if purego != want || (CgoAvailable && cgo != purego) {
-			t.Errorf("%q: want %q through each bridge, got cgo %q and purego %q", written, want, cgo, purego)
-		}
-	}
 }
 
-// TestClipboardAgreement_EachBridgeRefusesTextThatIsNotUTF8 clears the
-// clipboard the person uses through each bridge. It acts on the desktop, so
-// it runs alone.
+// TestPureClipboard_WritesTheClipboardThePersonUses writes each text and reads
+// it back. It acts on the desktop, so it runs alone.
 //
 //nolint:paralleltest // writes the one clipboard the desktop has
-func TestClipboardAgreement_EachBridgeRefusesTextThatIsNotUTF8(t *testing.T) {
+func TestPureClipboard_WritesTheClipboardThePersonUses(t *testing.T) {
 	actingAllowed(t)
+	restoreClipboardAfterwards(t)
 
-	cgoRefused, puregoRefused := eachBridge(t, func(t *testing.T, bridge Bridge) bool {
-		t.Helper()
+	for written, want := range clipboardTexts() {
+		writeError := NewClipboardWriter().WriteClipboard(t.Context(), written)
+		if writeError != nil {
+			t.Fatalf("writing %q: %v", written, writeError)
+		}
 
-		return writeThrough(t, bridge, "bad \xff byte") != nil
-	})
-
-	if !puregoRefused || (CgoAvailable && !cgoRefused) {
-		t.Errorf("text that is not UTF-8: want it refused through each bridge, got cgo %v and purego %v",
-			cgoRefused, puregoRefused)
+		if got, _ := generalPasteboardText(t); got != want {
+			t.Errorf("%q: want %q on the clipboard, got %q", written, want, got)
+		}
 	}
-}
-
-// writeThrough writes the clipboard through the bridge, skipping the cgo half
-// in a build without cgo.
-func writeThrough(t *testing.T, bridge Bridge, text string) error {
-	t.Helper()
-
-	if bridge == BridgeCgo && !CgoAvailable {
-		t.Skip("this build has no cgo")
-	}
-
-	writeError := NewClipboardWriter(bridge).WriteClipboard(t.Context(), text)
-	if writeError != nil {
-		return fmt.Errorf("through %s: %w", bridge, writeError)
-	}
-
-	return nil
 }

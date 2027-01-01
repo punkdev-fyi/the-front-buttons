@@ -40,7 +40,7 @@ func TestWindowsApplicationIcons_OnWindows_DrawsAProgramsIcon(t *testing.T) {
 	notepad := filepath.Join(os.Getenv("SystemRoot"), "System32", "notepad.exe")
 
 	for _, identifier := range []string{notepad, `shell:AppsFolder\` + systemFolderID + `\notepad.exe`} {
-		icon, iconError := systemadapter.NewApplicationIcons(systemadapter.BridgePurego).Icon(t.Context(), identifier)
+		icon, iconError := systemadapter.NewApplicationIcons().Icon(t.Context(), identifier)
 		if iconError != nil {
 			t.Fatalf("%q: %v", identifier, iconError)
 		}
@@ -54,7 +54,7 @@ func TestWindowsApplicationIcons_OnWindows_ReportsAMissingProgramAsNotFound(t *t
 
 	missing := filepath.Join(t.TempDir(), "not-a-program.exe")
 
-	icon, iconError := systemadapter.NewApplicationIcons(systemadapter.BridgePurego).Icon(t.Context(), missing)
+	icon, iconError := systemadapter.NewApplicationIcons().Icon(t.Context(), missing)
 	if !errors.Is(iconError, platform.ErrApplicationNotFound) || icon != nil {
 		t.Fatalf("want ErrApplicationNotFound and no icon, got %v (%v)", icon, iconError)
 	}
@@ -72,7 +72,7 @@ func TestWindowsApplicationIcons_OnWindows_DrawsTheStartMenusIcons(t *testing.T)
 		t.Fatalf("listing the Start menu: %v", listError)
 	}
 
-	icons := systemadapter.NewApplicationIcons(systemadapter.BridgePurego)
+	icons := systemadapter.NewApplicationIcons()
 	drawn := 0
 
 	for _, application := range applications {

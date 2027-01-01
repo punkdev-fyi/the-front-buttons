@@ -50,19 +50,16 @@ func retryTransient(call func() error) error {
 }
 
 // ErrEnumerationFailed reports that listing devices failed, including a panic
-// in the driver, which go-hid can raise on macOS for a device with an invalid
-// string (finding TF5). The watcher keeps running and tries again on its next
+// in the driver. The watcher keeps running and tries again on its next
 // poll.
 var ErrEnumerationFailed = errors.New("enumerating HID devices failed")
 
-// HID drivers keep process wide state: hidapi its initialisation and, on macOS,
-// one HID manager that enumeration, opening and closing all use. None of it is
-// safe from two threads at once, and two watchers initialising together
-// aborted the process on the first run against a real deck (evaluation, deck
-// testing). So every enumerate, open and close, through any driver, holds this
-// one lock.
+// Listing, opening and closing devices reach state the system keeps for the
+// whole process, and two watchers doing so at once aborted the process on the
+// first run against a real deck, through hidapi (evaluation, deck testing). So
+// every enumerate, open and close holds this one lock.
 //
-//nolint:gochecknoglobals // mirrors the drivers' own state, which is process wide
+//nolint:gochecknoglobals // mirrors the system's own state, which is process wide
 var driverLock sync.Mutex
 
 // withDriverLock runs call holding the process wide lock. The lock is released
@@ -80,53 +77,31 @@ func disconnected(action string, cause error) error {
 	return fmt.Errorf("%w: %s: %w", deck.ErrDisconnected, action, cause)
 }
 
-// Watcher is the DeckWatcher adapter: enumeration and opening through one HID
-// driver.
+// Watcher is the DeckWatcher adapter: enumeration and opening through the
+// system's HID driver.
 type Watcher struct {
-	choice DriverChoice
 	driver driver
 }
 
-// NewWatcher returns a watcher using the driver named if this build holds it,
-// and otherwise another (DriverChoice says which). No driver is touched until
-// the first call.
-func NewWatcher(name DriverName) *Watcher {
-	return newWatcher(name, builtDrivers)
-}
-
-func newWatcher(name DriverName, built map[DriverName]driver) *Watcher {
-	using, unavailable := chooseDriver(name, built)
-
-	return &Watcher{
-		choice: DriverChoice{Asked: name, Using: using, Unavailable: unavailable},
-		driver: built[using],
-	}
-}
-
-// DriverChoice says which driver was asked for and which is used.
-func (watcher *Watcher) DriverChoice() DriverChoice {
-	return watcher.choice
-}
+// NewWatcher returns a watcher using this system's driver: IOKit through
+// purego on macOS, hid.dll on Windows. The driver is not touched until the
+// first call.
+func NewWatcher() *Watcher { return &Watcher{driver: systemDriver()} }
 
 // Enumerate lists attached decks of supported models. Its results are named so
 // the deferred recover below can set them.
 //
 //nolint:nonamedreturns // recover can only change a function's results through their names
 func (watcher *Watcher) Enumerate() (connections []deck.Connection, enumerateError error) {
-	// TF5: go-hid's Enumerate can panic on macOS when a device reports an
-	// invalid string. A panic here would take the whole daemon down over a
-	// device that is not even a deck, so it is caught and reported instead.
+	// A panic while listing would take the whole daemon down over a device that
+	// may not even be a deck, as finding TF5 was through go-hid, so it is caught
+	// and reported instead.
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			connections = nil
-			enumerateError = fmt.Errorf("%w: the %s driver panicked: %v",
-				ErrEnumerationFailed, watcher.choice.Using, recovered)
+			enumerateError = fmt.Errorf("%w: the driver panicked: %v", ErrEnumerationFailed, recovered)
 		}
 	}()
-
-	if watcher.driver == nil {
-		return nil, fmt.Errorf("%w: %w", ErrEnumerationFailed, watcher.choice.Unavailable)
-	}
 
 	var found []deck.Connection
 
@@ -150,10 +125,6 @@ func (watcher *Watcher) Enumerate() (connections []deck.Connection, enumerateErr
 //
 //nolint:ireturn // implements the port, which returns a device interface
 func (watcher *Watcher) Open(connection deck.Connection) (deck.DeckDevice, error) {
-	if watcher.driver == nil {
-		return nil, fmt.Errorf("%w: %w", deck.ErrDisconnected, watcher.choice.Unavailable)
-	}
-
 	var opened handle
 
 	openError := withDriverLock(func() error {
@@ -189,8 +160,8 @@ func (watcher *Watcher) isListed(connection deck.Connection) bool {
 	return false
 }
 
-// device is the DeckDevice adapter for one open deck. hidapi does not promise
-// that one device handle is safe to use from several threads, so every call is
+// device is the DeckDevice adapter for one open deck. A driver does not
+// promise that one handle is safe to use from several threads, so every call is
 // serialised, as the reference library does with its own mutex.
 type device struct {
 	mutex  sync.Mutex

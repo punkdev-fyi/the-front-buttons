@@ -51,11 +51,11 @@ type WindowsKeyPresser struct{}
 
 // AccessibilityTrusted is always true on Windows, which asks no permission to
 // send key presses. The bridge is ignored.
-func AccessibilityTrusted(_ Bridge) bool { return true }
+func AccessibilityTrusted() bool { return true }
 
 // NewKeyPresser returns this machine's KeyPresser. Windows needs no permission,
 // so nothing is ever waited for, and the bridge is ignored.
-func NewKeyPresser(_ context.Context, _ func(), _ Bridge) WindowsKeyPresser {
+func NewKeyPresser(_ context.Context, _ func()) WindowsKeyPresser {
 	// The build fails unless keyboardInput is exactly the 40 bytes SendInput
 	// expects for each input: the index is a constant, out of range otherwise.
 	var probe keyboardInput

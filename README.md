@@ -23,16 +23,17 @@ tested in CI, and runs on a Windows machine with the deck.
 
 ## Run it
 
-You need Go 1.27.5 and a C compiler. Close Elgato's own software first.
+You need Go 1.27.5 and nothing else: there is no C in the project, so no C
+compiler. Close Elgato's own software first.
 
 ```bash
-go run ./cmd/the-front-buttons
+CGO_ENABLED=0 go run ./cmd/the-front-buttons
 ```
 
 To have it start at login on macOS:
 
 ```bash
-go build -o the-front-buttons ./cmd/the-front-buttons
+CGO_ENABLED=0 go build -o the-front-buttons ./cmd/the-front-buttons
 ```
 
 ```bash
@@ -58,7 +59,7 @@ Press an `open_editor` key on the deck, or run:
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | The configuration file, app screens, badges, icons, credentials |
 | [docs/EDITOR.md](docs/EDITOR.md) | The editor and its sessions |
 | [docs/BRICKS.md](docs/BRICKS.md) | Every brick and preset, and their fields |
-| [docs/SPECIFICATION.md](docs/SPECIFICATION.md) | The specification the work was built against |
+| [docs/SPECIFICATION.md](docs/SPECIFICATION.md) | The specification: the contract of what it is, and the files that make it up |
 | [SECURITY.md](SECURITY.md) | What it does and does not do, and what it trusts |
 | [PRIVACY.md](PRIVACY.md) | What it stores and sends |
 | [TESTING.md](TESTING.md) | Running the checks, every suite and gate |
@@ -86,7 +87,7 @@ and push only `main` and tags.
 ## Where it came from
 
 Written from the project specification, [docs/SPECIFICATION.md](docs/SPECIFICATION.md),
-and the author's engineering datum, version 2. The Stream Deck protocol is read from the open source
+and the author's engineering datum, version 3.1. The Stream Deck protocol is read from the open source
 python-elgato-streamdeck library; the commit read, and everything else the work
 rests on, is recorded in `docs/evaluation/ACTUAL_CONTRACT_EVALUATION.md`.
 Vendored files are listed with their digests in `PROVENANCE.md`.

@@ -52,11 +52,11 @@ var (
 
 // NewClipboardWriter returns this machine's ClipboardWriter. The bridge is
 // ignored.
-func NewClipboardWriter(_ Bridge) ClipboardWriter { return ClipboardWriter{} }
+func NewClipboardWriter() ClipboardWriter { return ClipboardWriter{} }
 
 // NewClipboardReader returns this machine's ClipboardReader, the writer,
 // which reads the clipboard too. The bridge is ignored.
-func NewClipboardReader(_ Bridge) ClipboardWriter { return ClipboardWriter{} }
+func NewClipboardReader() ClipboardWriter { return ClipboardWriter{} }
 
 // ReadClipboard reads the Unicode text on the clipboard. The text is copied
 // out of the clipboard's memory, which stays the clipboard's. Not yet run on

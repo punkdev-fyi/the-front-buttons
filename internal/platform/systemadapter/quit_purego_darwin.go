@@ -12,8 +12,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// errPureQuitRefused reports an application that would not be asked to quit,
-// as the cgo adapter's errQuitRefused does.
+// errPureQuitRefused reports an application that would not be asked to quit.
 var errPureQuitRefused = errors.New("the application refused to quit")
 
 // quitNames are the classes and selectors the quitter binds, so a test can
@@ -141,7 +140,7 @@ func quitApplication(binding func() (quitMessages, error), identifier string) er
 
 // eachQuitCandidate calls ask with every running application the target
 // names: by bundle identifier, or else by name or by its bundle's file name
-// without the extension. As the cgo adapter's C string does, the name ends
+// without the extension. As a C string does, the name ends
 // at its first NUL, and one that is not UTF-8 names nothing. It runs inside
 // an autorelease pool, which holds the applications.
 func eachQuitCandidate(messages quitMessages, target QuitTarget, ask func(application objc.ID)) {

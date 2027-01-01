@@ -14,13 +14,16 @@ import (
 // calls for listing, opening, reports out, feature reports and closing, and
 // iokit_input_darwin.go those for input reports and removal.
 
-func init() { builtDrivers[DriverPurego] = &iokitDriver{} } //nolint:gochecknoinits // registers the driver
+// systemDriver is the one HID driver this system's build holds.
+//
+//nolint:ireturn // each system's build gives its own driver
+func systemDriver() driver { return &iokitDriver{} }
 
 // The IOKit and Core Foundation values the driver passes:
 // kIOHIDOptionsTypeNone for the HID manager; kIOHIDOptionsTypeSeizeDevice,
 // which opens a device for this process alone, as hidapi's macOS backend
-// opens it by default (hid_init turns its open exclusive option on), so both
-// drivers hold the deck the same way; kIOMainPortDefault; kCFNumberShortType,
+// opens it by default (hid_init turns its open exclusive option on);
+// kIOMainPortDefault; kCFNumberShortType,
 // which hidapi gives the vendor ID in its matching dictionary; and
 // kCFAllocatorDefault.
 const (

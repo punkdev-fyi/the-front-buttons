@@ -94,7 +94,7 @@ type imageFactory struct {
 // NewApplicationIcons returns this machine's ApplicationIcons: the shell's
 // IShellItemImageFactory. Where any of the functions it needs cannot be found
 // it reports that application icons are not available. The bridge is ignored.
-func NewApplicationIcons(_ Bridge) WindowsApplicationIcons {
+func NewApplicationIcons() WindowsApplicationIcons {
 	for _, proc := range []*windows.LazyProc{
 		procCreateItemFromParsingName, procGetObject, procGetDIBits, procDeleteObject, procGetDC, procReleaseDC,
 	} {

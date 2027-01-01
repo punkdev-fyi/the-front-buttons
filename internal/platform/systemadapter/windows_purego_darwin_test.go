@@ -1,4 +1,4 @@
-//nolint:testpackage // the agreement tests reach the unexported adapters through Bridge
+//nolint:testpackage // reaches the unexported adapters
 package systemadapter
 
 import (
@@ -18,13 +18,9 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// agreementAttempts is how many times the window lists are read before a
-// difference counts: a window's title can change between two reads.
-const agreementAttempts = 3
-
 // accessibilityGranted skips a test when macOS does not let the test binary
 // read other applications' windows, since every list would then be empty
-// through both bridges and agree without proving anything. It asks the Dock,
+// and prove nothing. It asks the Dock,
 // which always runs, for its role.
 func accessibilityGranted(t *testing.T) {
 	t.Helper()
@@ -38,37 +34,18 @@ func accessibilityGranted(t *testing.T) {
 	var code objcbridge.AXError
 	if errors.As(copyError, &code) && code == objcbridge.ErrAXAPIDisabled {
 		t.Skip("Accessibility is not granted to the test binary (the Dock's AXRole gave kAXErrorAPIDisabled); " +
-			"grant it to the app running go test to compare real windows")
-	}
-}
-
-// windowListerThrough returns the WindowLister behind the bridge's
-// WindowCycler. In a build without cgo both bridges give the purego one.
-func windowListerThrough(t *testing.T, bridge Bridge) WindowLister {
-	t.Helper()
-
-	ask := func() { t.Error("want no Accessibility prompt from reading windows") }
-
-	switch cycler := NewWindowCycler(ask, bridge).(type) {
-	case WindowCycler:
-		return cycler.list
-	case pureWindowCycler:
-		return cycler.list
-	default:
-		t.Fatalf("want a WindowCycler through %s, got %T", bridge, cycler)
-
-		return nil
+			"grant it to the app running go test to read real windows")
 	}
 }
 
 // readWindows lists the windows of the applications whose identifier starts
-// with prefix through one bridge, and releases the snapshot.
-func readWindows(t *testing.T, bridge Bridge, prefix string) []AppWindow {
+// with prefix, and releases the snapshot.
+func readWindows(t *testing.T, prefix string) []AppWindow {
 	t.Helper()
 
-	snapshot, listError := windowListerThrough(t, bridge)(context.Background(), prefix)
+	snapshot, listError := realWindows(t.Context(), prefix)
 	if listError != nil {
-		t.Fatalf("listing windows through %s: %v", bridge, listError)
+		t.Fatalf("listing windows: %v", listError)
 	}
 
 	defer snapshot.Release()
@@ -76,9 +53,15 @@ func readWindows(t *testing.T, bridge Bridge, prefix string) []AppWindow {
 	return slices.Clone(snapshot.Windows())
 }
 
+// realWindows lists the windows on the desktop, as the window cycler does.
+//
+//nolint:ireturn // the lister's own type
+func realWindows(listContext context.Context, prefix string) (WindowSnapshot, error) {
+	return newPureWindowCycler(func() {}).list(listContext, prefix)
+}
+
 // regularApplications reads the bundle identifier of the frontmost
-// application, and of every running regular application, through the
-// objcbridge helpers the purego adapter does not share with the cgo one.
+// application, and of every running regular application.
 func regularApplications(t *testing.T) (string, []string) {
 	t.Helper()
 
@@ -127,57 +110,8 @@ func coveringPrefixes(identifiers []string) []string {
 	return prefixes
 }
 
-// agreeOn reads the windows for prefix through both bridges, retrying a
-// difference in case a title changed between reads, and fails when they
-// still differ. It returns the purego list.
-func agreeOn(t *testing.T, prefix string) []AppWindow {
-	t.Helper()
-
-	var cgo, purego []AppWindow
-
-	for attempt := 1; attempt <= agreementAttempts; attempt++ {
-		cgo, purego = eachBridge(t, func(t *testing.T, bridge Bridge) []AppWindow {
-			t.Helper()
-
-			return readWindows(t, bridge, prefix)
-		})
-
-		if slices.Equal(cgo, purego) {
-			return purego
-		}
-	}
-
-	t.Errorf("prefix %q: the bridges list different windows after %d reads\ncgo:    %+v\npurego: %+v",
-		prefix, agreementAttempts, cgo, purego)
-
-	return purego
-}
-
-func TestWindowAgreement_ListsTheSameWindows_ForTheFrontmostApplication(t *testing.T) {
+func TestPureWindows_ListsAWindow_AmongTheRegularApplications(t *testing.T) {
 	t.Parallel()
-
-	if !CgoAvailable {
-		t.Skip("this build has no cgo bridge to compare with")
-	}
-
-	accessibilityGranted(t)
-
-	frontmost, _ := regularApplications(t)
-	if frontmost == "" {
-		t.Skip("the frontmost application has no bundle identifier")
-	}
-
-	windows := agreeOn(t, frontmost)
-	t.Logf("%s: %d standard windows, %d focused", frontmost, len(windows),
-		len(slices.DeleteFunc(slices.Clone(windows), func(window AppWindow) bool { return !window.Focused })))
-}
-
-func TestWindowAgreement_ListsTheSameWindows_ForEveryRegularApplication(t *testing.T) {
-	t.Parallel()
-
-	if !CgoAvailable {
-		t.Skip("this build has no cgo bridge to compare with")
-	}
 
 	accessibilityGranted(t)
 
@@ -186,38 +120,29 @@ func TestWindowAgreement_ListsTheSameWindows_ForEveryRegularApplication(t *testi
 	total := 0
 
 	for _, prefix := range coveringPrefixes(identifiers) {
-		total += len(agreeOn(t, prefix))
+		total += len(readWindows(t, prefix))
 	}
 
-	// A desktop with a person at it has windows open, so none through either
-	// bridge means both failed to read them. A continuous integration Mac has
-	// no one at it and often no standard window at all: the bridges agreeing
-	// on none is all it can show.
+	// A desktop with a person at it has windows open, so none means they could
+	// not be read. A continuous integration Mac has no one at it and often no
+	// standard window at all.
 	if total == 0 && os.Getenv("CI") != "" {
 		t.Skipf("no standard window open on this continuous integration Mac (%d regular applications)", len(identifiers))
 	}
 
 	if total == 0 {
-		t.Error("want at least one standard window among the regular applications, got none through either bridge")
+		t.Error("want at least one standard window among the regular applications, got none")
 	}
-
-	t.Logf("%d regular applications, %d standard windows", len(identifiers), total)
 }
 
-func TestWindowAgreement_ListsNothing_ForAnEmptyOrUnknownPrefix(t *testing.T) {
+func TestPureWindows_ListsNothing_ForAnEmptyOrUnknownPrefix(t *testing.T) {
 	t.Parallel()
 
 	accessibilityGranted(t)
 
 	for _, prefix := range []string{"", "com.example.no-such-application-anywhere"} {
-		cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) []AppWindow {
-			t.Helper()
-
-			return readWindows(t, bridge, prefix)
-		})
-
-		if len(cgo) != 0 || len(purego) != 0 {
-			t.Errorf("prefix %q: want no windows, got %d through cgo and %d through purego", prefix, len(cgo), len(purego))
+		if windows := readWindows(t, prefix); len(windows) != 0 {
+			t.Errorf("prefix %q: want no windows, got %d", prefix, len(windows))
 		}
 	}
 }
@@ -227,57 +152,47 @@ func focusedIndex(windows []AppWindow) int {
 	return slices.IndexFunc(windows, func(window AppWindow) bool { return window.Focused })
 }
 
-// TestWindowAgreement_RaisesAWindow_ThatTheOtherBridgeSeesInFront raises a
-// window of the frontmost application through each bridge and reads it back
-// through the other, then raises the window that was in front again. It
-// changes which window is in front, so it runs alone.
+// TestPureWindows_RaisesAWindow_ThatAFreshReadSeesInFront raises a window of
+// the frontmost application and reads it back in a fresh snapshot, then raises
+// the window that was in front again. It changes which window is in front, so it
+// runs alone.
 //
-//nolint:paralleltest // acting tests run one at a time, under the desktop lock
-func TestWindowAgreement_RaisesAWindow_ThatTheOtherBridgeSeesInFront(t *testing.T) {
+//nolint:paralleltest // acting tests run one at a time
+func TestPureWindows_RaisesAWindow_ThatAFreshReadSeesInFront(t *testing.T) {
 	actingAllowed(t)
 	accessibilityGranted(t)
 
-	if !CgoAvailable {
-		t.Skip("this build has no cgo bridge to read back through")
-	}
-
 	frontmost, _ := regularApplications(t)
 
-	for _, bridges := range [][2]Bridge{{BridgePurego, BridgeCgo}, {BridgeCgo, BridgePurego}} {
-		raising, reading := bridges[0], bridges[1]
+	snapshot, listError := realWindows(t.Context(), frontmost)
+	if listError != nil {
+		t.Fatalf("listing windows: %v", listError)
+	}
 
-		snapshot, listError := windowListerThrough(t, raising)(context.Background(), frontmost)
-		if listError != nil {
-			t.Fatalf("listing windows through %s: %v", raising, listError)
-		}
+	defer snapshot.Release()
 
-		windows := snapshot.Windows()
-		original := focusedIndex(windows)
+	windows := snapshot.Windows()
+	original := focusedIndex(windows)
 
-		if len(windows) < 2 || original < 0 {
-			snapshot.Release()
-			t.Skipf("%s needs two standard windows, one focused, to raise one; it has %d", frontmost, len(windows))
-		}
+	if len(windows) < 2 || original < 0 {
+		t.Skipf("%s needs two standard windows, one focused, to raise one; it has %d", frontmost, len(windows))
+	}
 
-		target := (original + 1) % len(windows)
+	target := (original + 1) % len(windows)
 
-		raiseError := snapshot.Raise(windows[target].Index)
-		if raiseError != nil {
-			t.Errorf("raising %q through %s: %v", windows[target].Title, raising, raiseError)
-		}
+	raiseError := snapshot.Raise(windows[target].Index)
+	if raiseError != nil {
+		t.Errorf("raising %q: %v", windows[target].Title, raiseError)
+	}
 
-		seen := readWindows(t, reading, frontmost)
-		if index := focusedIndex(seen); index < 0 || seen[index].Title != windows[target].Title {
-			t.Errorf("raised %q through %s; want it in front through %s, got %+v",
-				windows[target].Title, raising, reading, seen)
-		}
+	seen := readWindows(t, frontmost)
+	if index := focusedIndex(seen); index < 0 || seen[index].Title != windows[target].Title {
+		t.Errorf("raised %q; want it in front, got %+v", windows[target].Title, seen)
+	}
 
-		raiseError = snapshot.Raise(windows[original].Index)
-		if raiseError != nil {
-			t.Errorf("raising %q back through %s: %v", windows[original].Title, raising, raiseError)
-		}
-
-		snapshot.Release()
+	raiseError = snapshot.Raise(windows[original].Index)
+	if raiseError != nil {
+		t.Errorf("raising %q back: %v", windows[original].Title, raiseError)
 	}
 }
 

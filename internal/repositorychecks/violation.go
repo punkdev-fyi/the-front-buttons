@@ -17,6 +17,9 @@ const (
 	// RuleOperatingSystemImport is specification section 2: operating system
 	// imports only in the permitted packages.
 	RuleOperatingSystemImport RuleName = "operating-system-import"
+	// RuleCImport is the specification's rule that the project holds no C:
+	// nothing imports "C", in any package.
+	RuleCImport RuleName = "c-import"
 	// RuleOperatingSystemCheck is specification section 2: no runtime.GOOS outside
 	// the permitted packages.
 	RuleOperatingSystemCheck RuleName = "operating-system-check"

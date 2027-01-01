@@ -234,24 +234,7 @@ func TestPureKeys_RefusesAnUnknownKey_BeforeAskingAnything(t *testing.T) {
 	}
 }
 
-func TestKeysAgreement_AccessibilityTrust_IsTheSameThroughBothBridges(t *testing.T) {
-	t.Parallel()
-
-	cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) bool {
-		t.Helper()
-		skipCgoWithoutIt(t, bridge)
-
-		return AccessibilityTrusted(bridge)
-	})
-
-	if CgoAvailable && cgo != purego {
-		t.Errorf("want the same trust through each bridge, got cgo %v and purego %v", cgo, purego)
-	}
-
-	t.Logf("trusted for Accessibility: %v", purego)
-}
-
-func TestKeysAgreement_ChoosesAndWritesShortcuts_TheSameThroughBothBridges(t *testing.T) {
+func TestPureKeys_ChoosesAndWritesTheMacOSShortcut(t *testing.T) {
 	t.Parallel()
 
 	shortcut := platform.Shortcut{Key: "F9", Control: true, Alt: true, Shift: true, Command: true}
@@ -260,50 +243,40 @@ func TestKeysAgreement_ChoosesAndWritesShortcuts_TheSameThroughBothBridges(t *te
 		Windows: platform.Shortcut{Key: "F9", Control: true, Alt: false, Shift: false, Command: false},
 	}
 
-	type answer struct {
-		chosen  platform.Shortcut
-		written string
+	presser := NewKeyPresser(t.Context(), func() {})
+
+	chooser, chooses := presser.(pureKeyPresser)
+	if !chooses {
+		t.Fatalf("want the purego key presser, got %T", presser)
 	}
 
-	cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) answer {
-		t.Helper()
-		skipCgoWithoutIt(t, bridge)
+	if chosen := chooser.ForThisPlatform(pair); chosen != shortcut {
+		t.Errorf("want the macOS half, got %v", chosen)
+	}
 
-		presser := NewKeyPresser(t.Context(), func() {}, bridge)
-
-		return answer{chosen: presser.ForThisPlatform(pair), written: presser.DescribeShortcut(shortcut)}
-	})
-
-	if purego != (answer{chosen: shortcut, written: "⌃⌥⇧⌘F9"}) || (CgoAvailable && cgo != purego) {
-		t.Errorf("want the macOS half written ⌃⌥⇧⌘F9 through each bridge, got cgo %v and purego %v", cgo, purego)
+	if written := chooser.DescribeShortcut(shortcut); written != "⌃⌥⇧⌘F9" {
+		t.Errorf("want ⌃⌥⇧⌘F9, got %q", written)
 	}
 }
 
-// TestKeysAgreement_EachBridgePostsF20 presses F20, then Shift F20, through
-// each bridge, when this process is trusted for Accessibility; untrusted, a
-// press would show the prompt, so the test skips. It acts on the desktop:
-// whatever the person has bound to F20 or Shift F20 runs twice each.
+// TestPureKeys_PostsF20 presses F20, then Shift F20, when this process is
+// trusted for Accessibility; untrusted, a press would show the prompt, so the
+// test skips. It acts on the desktop: whatever the person has bound to F20 or
+// Shift F20 runs once each.
 //
 //nolint:paralleltest // posts keys to the shared desktop
-func TestKeysAgreement_EachBridgePostsF20(t *testing.T) {
+func TestPureKeys_PostsF20(t *testing.T) {
 	actingAllowed(t)
 
-	if !AccessibilityTrusted(BridgePurego) {
+	if !AccessibilityTrusted() {
 		t.Skip("not trusted for Accessibility; pressing would show the prompt")
 	}
 
 	shortcut := platform.Shortcut{Key: "F20", Control: false, Alt: false, Shift: true, Command: false}
+	presser := NewKeyPresser(t.Context(), func() {})
 
-	cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) error {
-		t.Helper()
-		skipCgoWithoutIt(t, bridge)
-
-		presser := NewKeyPresser(t.Context(), func() {}, bridge)
-
-		return errors.Join(presser.PressKey(t.Context(), "F20"), presser.PressShortcut(t.Context(), shortcut))
-	})
-
-	if purego != nil || (CgoAvailable && cgo != nil) {
-		t.Errorf("want F20 and Shift F20 posted through each bridge, got cgo %v and purego %v", cgo, purego)
+	pressError := errors.Join(presser.PressKey(t.Context(), "F20"), presser.PressShortcut(t.Context(), shortcut))
+	if pressError != nil {
+		t.Errorf("want F20 and Shift F20 posted, got %v", pressError)
 	}
 }

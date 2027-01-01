@@ -101,8 +101,9 @@ func TestPureQuit_FindsTheDock_ByBundleID_ByName_AndByName_dot_app(t *testing.T)
 }
 
 // TestPureQuit_FindsAnApplication_ByItsNameAndByItsBundlesFileName checks
-// each way the cgo adapter matches a name on its own, with every running
-// application whose bundle's file name is not its name.
+// each way a name is matched on its own, with every running
+// application whose bundle's file name is not its name. One that quits before
+// it is looked for is not missed: only one still running after is.
 func TestPureQuit_FindsAnApplication_ByItsNameAndByItsBundlesFileName(t *testing.T) {
 	t.Parallel()
 
@@ -120,7 +121,8 @@ func TestPureQuit_FindsAnApplication_ByItsNameAndByItsBundlesFileName(t *testing
 				continue
 			}
 
-			if found := quitCandidatesFor(t, identifier); !slices.Contains(found, application) {
+			found := quitCandidatesFor(t, identifier)
+			if !slices.Contains(found, application) && slices.Contains(everyRunningApplication(), application) {
 				t.Errorf("%q: want %v among %v", identifier, application, found)
 			}
 		}
@@ -139,7 +141,7 @@ func TestPureQuit_FindsNothing_ForAnUnknownBundleID_Name_OrTextThatIsNotUTF8(t *
 	}
 }
 
-// TestPureQuit_ANameEndsAtItsFirstNUL, as the cgo adapter's C string does.
+// TestPureQuit_ANameEndsAtItsFirstNUL, as a C string does.
 func TestPureQuit_ANameEndsAtItsFirstNUL(t *testing.T) {
 	t.Parallel()
 
@@ -176,49 +178,20 @@ func TestPureQuit_BindingAMissingName_ReportsTheBridgeUnavailable(t *testing.T) 
 	}
 }
 
-func TestQuitAgreement_BothBridgesMakeAQuitter(t *testing.T) {
-	t.Parallel()
-
-	cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) bool {
-		t.Helper()
-
-		return NewApplicationQuitter(bridge) != nil
-	})
-
-	if !cgo || !purego {
-		t.Errorf("want a quitter through each bridge, got cgo %v and purego %v", cgo, purego)
-	}
-}
-
-// skipCgoWithoutIt skips the cgo half of an agreement in a build without cgo.
-func skipCgoWithoutIt(t *testing.T, bridge Bridge) {
-	t.Helper()
-
-	if bridge == BridgeCgo && !CgoAvailable {
-		t.Skip("this build has no cgo")
-	}
-}
-
-// TestQuitAgreement_NeitherBridgeQuitsAnythingForAnUnknownApplication asks
-// each bridge to quit applications that are not running. It is guarded as
-// acting: a quitter whose matching was wrong would quit what it found.
+// TestPureQuit_QuitsNothing_ForAnUnknownApplication asks to quit applications
+// that are not running. It is guarded as acting: a quitter whose matching was
+// wrong would quit what it found.
 //
 //nolint:paralleltest // may quit applications on the shared desktop if the matching is wrong
-func TestQuitAgreement_NeitherBridgeQuitsAnythingForAnUnknownApplication(t *testing.T) {
+func TestPureQuit_QuitsNothing_ForAnUnknownApplication(t *testing.T) {
 	actingAllowed(t)
 
 	before := len(everyRunningApplication())
 
 	for _, identifier := range []string{quitTestUnknownBundleID, "Front Buttons No Such Application"} {
-		cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) error {
-			t.Helper()
-			skipCgoWithoutIt(t, bridge)
-
-			return NewApplicationQuitter(bridge).QuitApplication(t.Context(), identifier)
-		})
-
-		if cgo != nil || purego != nil {
-			t.Errorf("%s: want no error through each bridge, got cgo %v and purego %v", identifier, cgo, purego)
+		quitError := NewApplicationQuitter().QuitApplication(t.Context(), identifier)
+		if quitError != nil {
+			t.Errorf("%s: want no error, got %v", identifier, quitError)
 		}
 	}
 
@@ -258,34 +231,23 @@ func openCalculator(t *testing.T) error {
 	return nil
 }
 
-// TestQuitAgreement_EachBridgeQuitsCalculator_ByBundleIDAndByName opens
-// Calculator and quits it through each bridge, each way the identifier can
-// name it. It acts on the desktop, so it runs alone.
+// TestPureQuit_QuitsCalculator_ByBundleIDAndByName opens Calculator and quits
+// it, each way the identifier can name it. It acts on the desktop, so it runs
+// alone.
 //
 //nolint:paralleltest // opens and quits an application on the shared desktop
-func TestQuitAgreement_EachBridgeQuitsCalculator_ByBundleIDAndByName(t *testing.T) {
+func TestPureQuit_QuitsCalculator_ByBundleIDAndByName(t *testing.T) {
 	actingAllowed(t)
 
 	for _, identifier := range []string{quitTestCalculatorBundleID, "Calculator", "Calculator.app"} {
-		cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) bool {
-			t.Helper()
-			skipCgoWithoutIt(t, bridge)
+		openError := openCalculator(t)
+		if openError != nil {
+			t.Fatal(openError)
+		}
 
-			openError := openCalculator(t)
-			if openError != nil {
-				t.Fatal(openError)
-			}
-
-			quitError := NewApplicationQuitter(bridge).QuitApplication(t.Context(), identifier)
-			if quitError != nil {
-				t.Fatalf("quitting %s: %v", identifier, quitError)
-			}
-
-			return waitForCalculator(t, false)
-		})
-
-		if !purego || (CgoAvailable && !cgo) {
-			t.Errorf("%s: want Calculator quit through each bridge, got cgo %v and purego %v", identifier, cgo, purego)
+		quitError := NewApplicationQuitter().QuitApplication(t.Context(), identifier)
+		if quitError != nil || !waitForCalculator(t, false) {
+			t.Errorf("%s: want Calculator quit, got %v", identifier, quitError)
 		}
 	}
 }

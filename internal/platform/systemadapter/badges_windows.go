@@ -12,7 +12,7 @@ type ApplicationBadges struct{}
 
 // NewApplicationBadges returns this machine's ApplicationBadges. The bridge is
 // ignored.
-func NewApplicationBadges(_ Bridge) ApplicationBadges { return ApplicationBadges{} }
+func NewApplicationBadges() ApplicationBadges { return ApplicationBadges{} }
 
 // Badges reports badges unavailable.
 func (ApplicationBadges) Badges(context.Context) (map[string]string, error) {

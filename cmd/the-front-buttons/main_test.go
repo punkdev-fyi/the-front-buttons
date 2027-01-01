@@ -95,8 +95,7 @@ func TestComposition_NeverLogsTheToken(t *testing.T) {
 		done <- daemon.New(daemonOptions(built, logger, counters, credentials,
 			githubactions.NewClient(fakeGitHub.Client(), credentials, counters),
 			testsupport.NewDeckWatcherTestDouble(), func() string { return "http://127.0.0.1:1/" },
-			systemadapter.NewKeyPresser(runContext, func() {}, systemadapter.BridgeCgo), nil,
-			systemadapter.BridgeCgo)).Run(runContext, configurations)
+			systemadapter.NewKeyPresser(runContext, func() {}), nil)).Run(runContext, configurations)
 	}()
 
 	// The wait also ends on the token, so a leak that changes the reason is
@@ -120,7 +119,7 @@ func TestComposition_NeverLogsTheToken(t *testing.T) {
 	}
 }
 
-// testCore is the core start builds, through the cgo bridge.
+// testCore is the core start builds.
 func testCore(t *testing.T) core {
 	t.Helper()
 
@@ -129,7 +128,7 @@ func testCore(t *testing.T) core {
 		t.Fatal(catalogueError)
 	}
 
-	built, buildError := buildCore(parts, systemadapter.BridgeCgo)
+	built, buildError := buildCore(parts)
 	if buildError != nil {
 		t.Fatal(buildError)
 	}

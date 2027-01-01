@@ -76,7 +76,7 @@ shell or `cmd.exe`:
 | `/usr/bin/security` | the Keychain, through go-keyring; a secret goes on its standard input, never its command line | `internal/platform/systemadapter/credentials.go` |
 | `powershell.exe` | the editor's app picker lists the Start menu (Windows), with one fixed command | `internal/platform/systemadapter/system_windows.go` |
 | `powershell.exe` | Triple press to close, and an application key switching to a running application, read a Start menu entry's shortcut (Windows), with one fixed command, once per application while the daemon runs for the switch; the entry's app ID goes in an environment variable, never in the command | `internal/platform/systemadapter/quit_windows.go` |
-| the daemon itself | `-accessibility-check`, asking macOS afresh whether it is trusted | `internal/platform/systemadapter/keys_darwin.go` |
+| the daemon itself | `-accessibility-check`, asking macOS afresh whether it is trusted | `internal/platform/systemadapter/keys_purego_darwin.go` |
 
 On Windows, links and applications open through `ShellExecuteW` and key presses
 go through `SendInput`, both called directly. Triple press to close lists the
@@ -103,39 +103,39 @@ window on the taskbar does the key launch it through `ShellExecuteW`.
   `press_shortcut`, the paste a `mural_share_link` key sends, and an
   application's own keys, such as GoLand's); reading
   and raising the windows of JetBrains IDEs when a window key is pressed, and
-  no other application's (`windows_darwin.go`); bringing an app screen's
+  no other application's (`windows_purego_darwin.go`); bringing an app screen's
   application to the front before one of its keys sends key presses, and
   reading which application is in front to know it has come
-  (`activation_darwin.go`); reading the badge on each Dock icon, such as a
+  (`activation_purego_darwin.go`); reading the badge on each Dock icon, such as a
   count of unread messages, every two seconds while a key shows one, from the
-  Dock alone and never from the application (`badges_darwin.go`); and asking
+  Dock alone and never from the application (`badges_purego_darwin.go`); and asking
   whether it is trusted. It never reads keystrokes or window contents.
 - **Automation of Spotify (macOS)**, asked for on first use: play, pause, change
   track, and read whether it is playing and its art.
 - **USB**: opens Elgato devices only, vendor ID 0x0FD9
-  (`internal/deck/hidtransport/hidtransport.go`). On macOS both drivers open
-  the deck seized, for this process alone: hidapi through go-hid, and the
-  IOKit driver with `kIOHIDOptionsTypeSeizeDevice`, as hidapi does
-  (`iokit_darwin.go`). On Windows the purego driver opens it shared for
-  reading and writing, as hidapi does there (`winhid_windows.go`).
+  (`internal/deck/hidtransport/hidtransport.go`). On macOS the
+  deck is opened seized, for this process alone, with
+  `kIOHIDOptionsTypeSeizeDevice` (`iokit_darwin.go`). On Windows it is opened
+  shared for reading and writing (`winhid_windows.go`).
 - **AppKit**: reads applications' icons and the running applications.
 - **The clipboard**: a `mural_share_link` key writes its configured message
   and link to the clipboard, in place of what was there, and pastes it. A
   `mural_parking_lot` key reads the clipboard's plain text when it is pressed,
   and only then, and sends it to Mural as a sticky note; nothing else reads
   the clipboard, and what is read is never logged or kept
-  (`clipboard_darwin.go`, `clipboard_purego_darwin.go`, `clipboard_windows.go`).
+  (`clipboard_purego_darwin.go`, `clipboard_windows.go`).
 
 Installs signed with the person's own code signing certificate keep the
 Accessibility grant across reinstalls; ad hoc signed ones need it granted again
 (`docs/SETUP.md`, Key presses on macOS).
 
-## System libraries without cgo
+## System libraries
 
-The `platform_bridge` setting (docs/CONFIGURATION.md) chooses between cgo and
-purego, `github.com/ebitengine/purego`, the one module the purego work adds.
-Purego calls the system's own libraries from Go, opened by their fixed system
-paths and never from a path in configuration or the environment:
+The project holds no C and bundles none. On macOS it calls the system's own
+libraries from Go through purego, `github.com/ebitengine/purego`, and on Windows
+through `golang.org/x/sys`. A repository check refuses any file that imports
+"C". The libraries are opened by their fixed system paths, never from a path in
+configuration or the environment:
 
 - **macOS**: CoreFoundation, Foundation, AppKit and ApplicationServices from
   `/System/Library/Frameworks`, and `/usr/lib/libobjc.A.dylib`, for the
@@ -145,8 +145,9 @@ paths and never from a path in configuration or the environment:
   deck's driver, with kernel32 through `golang.org/x/sys`, already a
   dependency (`internal/deck/hidtransport/winhid_windows.go`).
 
-They are the same libraries the cgo code links against, called for the same
-things; nothing new is reached. Each adapter and driver looks up its functions
+Purego checks no C signatures, so its use is kept to three packages,
+`internal/platform/objcbridge`, `internal/platform/systemadapter` and
+`internal/deck/hidtransport`, which the linter enforces. Each adapter and driver looks up its functions
 once, in one place that recovers from a missing function or library, and then
 reports itself unavailable rather than crashing the daemon
 (`internal/platform/objcbridge/binding_darwin.go`, `Bind`); an Objective C
@@ -265,9 +266,6 @@ lets forms go only to the editor itself, redirects included
   `net/http`, is fixed by Go 1.27.5, which the build now requires, and the check
   on 1.27.5 found no vulnerabilities. Run
   `go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...` to check again.
-- On macOS the purego bridge has driven the deck but has not yet acted on the
-  desktop (key presses, quitting, raising windows, the clipboard); cgo stays
-  the default until it has.
 
 ## Reporting a vulnerability
 

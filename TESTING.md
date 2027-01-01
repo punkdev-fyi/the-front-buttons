@@ -63,15 +63,14 @@ in memory, so a regression in a check fails the build.
 
 Code built only for Windows (`internal/platform/systemadapter/system_windows.go`)
 is invisible to the linters run on a Mac; CI lints it on windows-2025. To lint
-it from the Mac first, build the linter for the Mac, then point it at Windows,
-leaving out the two cgo packages, which have no Windows only code:
+it from the Mac first, build the linter for the Mac, then point it at Windows:
 
 ```bash
 go build -modfile=tools/go.mod -o bin/golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 ```
 
 ```bash
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bin/golangci-lint run $(go list ./... | grep -v -e hidtransport -e cmd/the-front-buttons | sed 's#github.com/TheScottBot/the-front-buttons#.#')
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bin/golangci-lint run ./...
 ```
 
 ## Testing deviations
@@ -105,17 +104,23 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bin/golangci-lint run $(go list ./... | 
   and checks the order and orientation by eye. The write experiment times full
   pages with and without a reader running and fails on any write that fails
   after the transport's retries. Compare the results with the MacBook's in the
-  evaluation, under deck testing. `THE_FRONT_BUTTONS_EXPERIMENT_DRIVER` picks
-  the driver, `cgo` (the default) or `purego`, as `platform_bridge` names
-  them, so one build runs the experiments through either; a build without the
-  driver asked for fails rather than falling back. Run them with:
+  evaluation, under deck testing. Run them with:
 
   ```bash
   THE_FRONT_BUTTONS_EXPERIMENT=1 go test -count=1 -v -run Experiment ./internal/deck/hidtransport/
-  THE_FRONT_BUTTONS_EXPERIMENT=1 THE_FRONT_BUTTONS_EXPERIMENT_DRIVER=purego go test -count=1 -v -run Experiment ./internal/deck/hidtransport/
   ```
 
-- Bringing an application to the front on macOS is not unit tested, since it
+- The macOS tests that change the desktop run only with
+  `THE_FRONT_BUTTONS_ACTING=1`: they bring Finder forward, open and quit
+  Calculator, write the clipboard and put it back, press F20, and raise a window.
+  Pressing keys and raising windows also need Accessibility granted to the
+  program running the tests. Run them one at a time, such as:
+
+  ```bash
+  THE_FRONT_BUTTONS_ACTING=1 go test -count=1 -v -run TestPureQuit ./internal/platform/systemadapter/
+  ```
+
+- Bringing an application to the front on macOS is otherwise not tested, since it
   would take over the person's screen; the wait for it to come forward, and the
   daemon's use of it, are tested with fakes, and it was verified on the deck.
 

@@ -1,4 +1,4 @@
-//nolint:testpackage // the agreement tests reach the unexported adapters through Bridge
+//nolint:testpackage // reaches the unexported adapters
 package systemadapter
 
 import (
@@ -15,7 +15,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// iconAnswer is what one bridge gave for one application: the icon, or the
+// iconAnswer is what a read gave for one application: the icon, or the
 // kind of error it reported.
 type iconAnswer struct {
 	icon image.Image
@@ -36,7 +36,7 @@ const (
 func installedIconTargets() []string {
 	return []string{
 		finderBundleID, "com.apple.Safari", "com.apple.systempreferences", "com.apple.TextEdit",
-		safariNameForAgreement, "Calculator", "/Applications/Safari.app",
+		safariApplicationName, "Calculator", "/Applications/Safari.app",
 		"/System/Applications/Calculator.app", "/System/Library/CoreServices/Finder.app",
 	}
 }
@@ -51,8 +51,8 @@ func missingIconTargets() []string {
 	}
 }
 
-// safariNameForAgreement is Safari by name, the way open -a takes it.
-const safariNameForAgreement = "Safari"
+// safariApplicationName is Safari by name, the way open -a takes it.
+const safariApplicationName = "Safari"
 
 // finderBundleID names Finder by bundle identifier.
 const finderBundleID = "com.apple.finder"
@@ -60,10 +60,10 @@ const finderBundleID = "com.apple.finder"
 // errIconTestBinding stands for a binding that failed.
 var errIconTestBinding = errors.New("no class NSWorkspace")
 
-func readIconThrough(t *testing.T, bridge Bridge, identifier string) iconAnswer {
+func readIcon(t *testing.T, identifier string) iconAnswer {
 	t.Helper()
 
-	icon, iconError := NewApplicationIcons(bridge).Icon(t.Context(), identifier)
+	icon, iconError := NewApplicationIcons().Icon(t.Context(), identifier)
 
 	switch {
 	case iconError == nil:
@@ -73,76 +73,20 @@ func readIconThrough(t *testing.T, bridge Bridge, identifier string) iconAnswer 
 	case errors.Is(iconError, ErrBridgeUnavailable):
 		return iconAnswer{icon: nil, kind: iconKindUnavailable}
 	default:
-		t.Logf("%s, %q: %v", bridge, identifier, iconError)
+		t.Logf("%q: %v", identifier, iconError)
 
 		return iconAnswer{icon: nil, kind: iconKindOther}
 	}
 }
 
-// skipAgreementWithoutCgo skips a comparison in a build without cgo, where
-// both bridges give the purego adapter and agree by construction.
-func skipAgreementWithoutCgo(t *testing.T) {
-	t.Helper()
-
-	if !CgoAvailable {
-		t.Skip("this build has no cgo, so there is no cgo adapter to agree with")
-	}
-}
-
-// TestApplicationIcons_AgreeBetweenBridges_PixelForPixel reads each installed
-// application's icon through cgo and through purego and wants the same
-// picture, pixel for pixel, in the same bounds.
-func TestApplicationIcons_AgreeBetweenBridges_PixelForPixel(t *testing.T) {
-	t.Parallel()
-	skipAgreementWithoutCgo(t)
-
-	for _, identifier := range installedIconTargets() {
-		t.Run(identifier, func(t *testing.T) {
-			t.Parallel()
-
-			cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) iconAnswer {
-				t.Helper()
-
-				return readIconThrough(t, bridge, identifier)
-			})
-
-			if cgo.kind != iconKindRead || purego.kind != iconKindRead {
-				t.Fatalf("want an icon through both bridges, got cgo %s and purego %s", cgo.kind, purego.kind)
-			}
-
-			comparePixels(t, cgo.icon, purego.icon)
-		})
-	}
-}
-
-// TestApplicationIcons_AgreeBetweenBridges_OnApplicationsNotInstalled wants
-// the same kind of error through both bridges for an application that is not
-// there.
-func TestApplicationIcons_AgreeBetweenBridges_OnApplicationsNotInstalled(t *testing.T) {
-	t.Parallel()
-	skipAgreementWithoutCgo(t)
-
-	for _, identifier := range missingIconTargets() {
-		cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) iconAnswer {
-			t.Helper()
-
-			return readIconThrough(t, bridge, identifier)
-		})
-
-		if cgo.kind != iconKindNotFound || purego.kind != iconKindNotFound {
-			t.Errorf("%q: want %s through both bridges, got cgo %s and purego %s",
-				identifier, iconKindNotFound, cgo.kind, purego.kind)
-		}
-	}
-}
-
-// TestPureApplicationIcons_ReadsInstalledApplications_AtTheIconSize runs the
-// purego adapter on its own, so it is checked in a build without cgo too.
+// TestPureApplicationIcons_ReadsInstalledApplications_AtTheIconSize runs
+// AppKit for real against applications every Mac has: each gives a picture of
+// the icon size with something visible in it.
 func TestPureApplicationIcons_ReadsInstalledApplications_AtTheIconSize(t *testing.T) {
 	t.Parallel()
 
 	for _, identifier := range installedIconTargets() {
-		answer := readIconThrough(t, BridgePurego, identifier)
+		answer := readIcon(t, identifier)
 		if answer.kind != iconKindRead {
 			t.Errorf("%q: want an icon, got %s", identifier, answer.kind)
 
@@ -165,46 +109,9 @@ func TestPureApplicationIcons_ReportsNotFound_ForApplicationsNotInstalled(t *tes
 	t.Parallel()
 
 	for _, identifier := range missingIconTargets() {
-		if answer := readIconThrough(t, BridgePurego, identifier); answer.kind != iconKindNotFound {
+		if answer := readIcon(t, identifier); answer.kind != iconKindNotFound {
 			t.Errorf("%q: want %s, got %s", identifier, iconKindNotFound, answer.kind)
 		}
-	}
-}
-
-// comparePixels wants two pictures of the same bounds with the same colour,
-// as 16 bit RGBA, at every pixel. It names the first few that differ.
-func comparePixels(t *testing.T, want, got image.Image) {
-	t.Helper()
-
-	if want.Bounds() != got.Bounds() {
-		t.Fatalf("want bounds %v, got %v", want.Bounds(), got.Bounds())
-	}
-
-	const reported = 5
-
-	differing := 0
-
-	bounds := want.Bounds()
-	for row := bounds.Min.Y; row < bounds.Max.Y; row++ {
-		for column := bounds.Min.X; column < bounds.Max.X; column++ {
-			wantRed, wantGreen, wantBlue, wantAlpha := want.At(column, row).RGBA()
-			gotRed, gotGreen, gotBlue, gotAlpha := got.At(column, row).RGBA()
-
-			if wantRed == gotRed && wantGreen == gotGreen && wantBlue == gotBlue && wantAlpha == gotAlpha {
-				continue
-			}
-
-			if differing < reported {
-				t.Errorf("pixel (%d, %d): cgo %v, purego %v", column, row,
-					[]uint32{wantRed, wantGreen, wantBlue, wantAlpha}, []uint32{gotRed, gotGreen, gotBlue, gotAlpha})
-			}
-
-			differing++
-		}
-	}
-
-	if differing > 0 {
-		t.Errorf("%d of %d pixels differ", differing, bounds.Dx()*bounds.Dy())
 	}
 }
 

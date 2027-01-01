@@ -12,7 +12,7 @@ import (
 
 const (
 	// absentVendorID is a vendor no attached device has. It is not zero,
-	// which hidapi reads as any vendor.
+	// which the drivers read as any vendor.
 	absentVendorID       = 0xFFFE
 	absentPath           = "no-such-device-path"
 	contractReadBuffer   = 512
@@ -176,23 +176,19 @@ func TestDriverContract_HoldsForTheFakeDriver(t *testing.T) {
 	})
 }
 
-// TestDriverContract_HoldsForEachBuiltInDriver_OnAnAttachedDeck runs the
-// contract against every driver in this build with a real deck. It writes to
-// the deck (resetting its key stream, setting its brightness), so it runs
-// only with the experiments, with nothing else holding the deck and no key
-// pressed. Removal is left out: only unplugging the deck can check it.
+// TestDriverContract_HoldsForTheSystemDriver_OnAnAttachedDeck runs the
+// contract against this system's driver with a real deck. It writes to the deck
+// (resetting its key stream, setting its brightness), so it runs only with the
+// experiments, with nothing else holding the deck and no key pressed. Removal
+// is left out: only unplugging the deck can check it.
 //
-//nolint:paralleltest // drives the one physical deck, which two drivers cannot share
-func TestDriverContract_HoldsForEachBuiltInDriver_OnAnAttachedDeck(t *testing.T) {
+//nolint:paralleltest // drives the one physical deck
+func TestDriverContract_HoldsForTheSystemDriver_OnAnAttachedDeck(t *testing.T) {
 	if os.Getenv(experimentVariable) != "1" {
 		t.Skipf("set %s=1 with a deck attached, nothing else holding it and a person at it", experimentVariable)
 	}
 
-	for name, driver := range hidtransport.BuiltInDrivers() {
-		t.Run(string(name), func(t *testing.T) { //nolint:paralleltest // one physical deck
-			runDriverContract(t, attachedDeckSubject(t, driver))
-		})
-	}
+	runDriverContract(t, attachedDeckSubject(t, hidtransport.SystemDriver()))
 }
 
 func attachedDeckSubject(t *testing.T, driver hidtransport.TestDriver) driverContractSubject {

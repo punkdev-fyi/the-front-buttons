@@ -23,8 +23,7 @@ const (
 	statusLabelAttribute = "AXStatusLabel"
 )
 
-// errPureDockUnreadable reports a Dock that would not list its items, in the
-// cgo adapter's words.
+// errPureDockUnreadable reports a Dock that would not list its items.
 var errPureDockUnreadable = errors.New("the Dock could not be read")
 
 // badgeMessages are what the badge reader binds once: the messages that find
@@ -72,7 +71,7 @@ var badgeBinding = objcbridge.Bind(func() (badgeMessages, error) {
 })
 
 // pureApplicationBadges reads the badges on the Dock's icons through purego,
-// making the same Accessibility calls as the cgo adapter: each application's
+// from Accessibility: each application's
 // Dock item has the label it shows. The applications themselves are never
 // asked.
 type pureApplicationBadges struct {

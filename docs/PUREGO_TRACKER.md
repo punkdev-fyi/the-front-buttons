@@ -1,5 +1,9 @@
 # Purego implementation tracker
 
+> **Finished 1 January 2027.** The cgo code, go-hid and the setting that chose
+> between the two are gone, and purego is the only way the macOS code reaches the
+> system. What follows is the record of how it was done, left as it was written.
+
 The working record for [PUREGO_PLAN.md](PUREGO_PLAN.md). Several workers
 build it at once, each taking a task from the table below, and this file is
 how they share out the work, wait on each other and sign work off. The plan

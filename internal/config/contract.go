@@ -92,7 +92,7 @@ const (
 	ReasonUnknownZone Reason = "unknown_zone"
 	// ReasonDuplicateLabel is a world clock's label another clock has.
 	ReasonDuplicateLabel Reason = "duplicate_label"
-	// ReasonUnknownBridge is a platform bridge that is neither cgo nor purego.
+	// ReasonUnknownBridge is a platform bridge other than purego.
 	ReasonUnknownBridge Reason = "unknown_bridge"
 )
 
@@ -129,9 +129,8 @@ type Configuration struct {
 	// when the file names none, meaning DefaultWorldClocks. The decoder never
 	// fills the defaults in, so saving a file never writes them into it.
 	WorldClocks []WorldClock
-	// PlatformBridge is the bridge the daemon reaches the system through, or
-	// empty when the file names none, meaning PlatformBridgeCgo. The decoder
-	// never fills the default in, so saving a file never writes it into it.
+	// PlatformBridge is purego when the file says so and empty when it does not.
+	// It changes nothing, and is kept so that saving a file keeps its line.
 	PlatformBridge PlatformBridge
 	// NavigationBackground is the background colour of the navigation keys,
 	// written #RRGGBB, the same on every page and app screen, or empty when
@@ -169,25 +168,13 @@ func (configuration Configuration) WorldClocksOrDefault() []WorldClock {
 	return configuration.WorldClocks
 }
 
-// PlatformBridge names how the daemon reaches the system's own libraries:
-// through cgo, or through purego with no C compiler in the build.
+// PlatformBridge names how the daemon reaches the system's own libraries. It
+// once chose between cgo and purego; cgo is gone, and files written for the
+// choice still load.
 type PlatformBridge string
 
-// The platform bridges a file may name.
-const (
-	PlatformBridgeCgo    PlatformBridge = "cgo"
-	PlatformBridgePurego PlatformBridge = "purego"
-)
-
-// PlatformBridgeOrDefault is the bridge the daemon uses: the file's, or cgo
-// when it names none.
-func (configuration Configuration) PlatformBridgeOrDefault() PlatformBridge {
-	if configuration.PlatformBridge == "" {
-		return PlatformBridgeCgo
-	}
-
-	return configuration.PlatformBridge
-}
+// PlatformBridgePurego is the one platform bridge a file may name.
+const PlatformBridgePurego PlatformBridge = "purego"
 
 // Page is one page of keys.
 type Page struct {

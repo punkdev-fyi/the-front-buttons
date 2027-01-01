@@ -1,9 +1,7 @@
 package hidtransport //nolint:testpackage // drives the IOKit driver itself, which is unexported
 
 import (
-	"cmp"
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/TheScottBot/the-front-buttons/internal/deck"
@@ -19,11 +17,11 @@ const (
 	anyVendor         = 0
 )
 
-func TestIOKit_IsBuiltInAsThePuregoDriver(t *testing.T) {
+func TestIOKit_IsTheSystemDriver(t *testing.T) {
 	t.Parallel()
 
-	if _, isIOKit := builtDrivers[DriverPurego].(*iokitDriver); !isIOKit {
-		t.Errorf("want the purego driver to be the IOKit driver, got %T", builtDrivers[DriverPurego])
+	if _, isIOKit := systemDriver().(*iokitDriver); !isIOKit {
+		t.Errorf("want the IOKit driver, got %T", systemDriver())
 	}
 }
 
@@ -53,16 +51,6 @@ func listWith(t *testing.T, listing driver, vendorID uint16) []deck.Connection {
 	}
 
 	return listed
-}
-
-func sortedConnections(connections []deck.Connection) []deck.Connection {
-	return slices.SortedFunc(slices.Values(connections), func(first, second deck.Connection) int {
-		return cmp.Or(
-			cmp.Compare(first.Path, second.Path),
-			cmp.Compare(first.VendorID, second.VendorID),
-			cmp.Compare(first.ProductID, second.ProductID),
-		)
-	})
 }
 
 func TestIOKit_ListsNothingForAVendorWithNothingAttached(t *testing.T) {
@@ -95,34 +83,6 @@ func TestIOKit_ListsPathsInHIDAPIsForm(t *testing.T) {
 	}
 }
 
-// TestIOKit_ListsTheSameDevicesAsHIDAPI is the parity test: the same
-// connections and paths through both drivers, for the deck's vendor, for
-// every vendor and for a vendor with nothing attached. It only lists.
-func TestIOKit_ListsTheSameDevicesAsHIDAPI(t *testing.T) {
-	t.Parallel()
-
-	hidapi, built := builtDrivers[DriverHIDAPI]
-	if !built {
-		t.Skip("the hidapi driver is not built in without cgo")
-	}
-
-	for _, vendorID := range []uint16{elgatoVendorID, anyVendor, iokitAbsentVendor} {
-		fromHIDAPI := sortedConnections(listWith(t, hidapi, vendorID))
-		fromIOKit := sortedConnections(listWith(t, &iokitDriver{}, vendorID))
-
-		if !slices.Equal(fromHIDAPI, fromIOKit) {
-			t.Errorf("vendor %#04x:\nhidapi lists %v\nIOKit lists  %v", vendorID, fromHIDAPI, fromIOKit)
-		}
-
-		devices := map[string]bool{}
-		for _, connection := range fromIOKit {
-			devices[connection.Path] = true
-		}
-
-		t.Logf("vendor %#04x: %d listings of %d devices through each driver", vendorID, len(fromIOKit), len(devices))
-	}
-}
-
 func TestIOKit_RefusesToOpenAPathNoDeviceHas(t *testing.T) {
 	t.Parallel()
 
@@ -151,10 +111,10 @@ func TestIOKit_RefusesToOpenAPathNoDeviceHas(t *testing.T) {
 	}
 }
 
-// TestIOKit_SeizesTheDeviceAsHIDAPIDoes wants devices opened with
-// kIOHIDOptionsTypeSeizeDevice (1, from IOHIDKeys.h), the option go-hid's
-// hidapi opens with, so the two drivers are compared like with like.
-func TestIOKit_SeizesTheDeviceAsHIDAPIDoes(t *testing.T) {
+// TestIOKit_SeizesTheDevice wants devices opened with
+// kIOHIDOptionsTypeSeizeDevice (1, from IOHIDKeys.h), so no other program
+// takes the deck while the daemon has it.
+func TestIOKit_SeizesTheDevice(t *testing.T) {
 	t.Parallel()
 
 	const seizeDevice = 1

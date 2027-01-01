@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -57,12 +58,12 @@ func knownArchitectures() map[string]bool {
 }
 
 // isForbiddenOperatingSystemImport reports whether an import path reaches the
-// operating system directly. cgo is included because hidapi through cgo is the
-// one permitted native boundary, and os/exec because launching processes is the
-// URL opener's and application launcher's job alone.
+// operating system directly. os/exec is included because launching processes is
+// the URL opener's and application launcher's job alone. Importing "C" is not
+// listed: scanCImport refuses it in every package, these ones included.
 func isForbiddenOperatingSystemImport(importPath string) bool {
 	switch importPath {
-	case "syscall", "C", "os/exec", "golang.org/x/sys":
+	case "syscall", "os/exec", "golang.org/x/sys":
 		return true
 	default:
 		return strings.HasPrefix(importPath, "golang.org/x/sys/")
@@ -72,13 +73,17 @@ func isForbiddenOperatingSystemImport(importPath string) bool {
 // ScanOperatingSystemUse reports operating system specific code in a Go file
 // outside the packages permitted to hold it: an operating system import, a
 // reference to runtime.GOOS, an operating system file name suffix, or a build
-// constraint naming an operating system.
+// constraint naming an operating system. An import of "C" is reported in every
+// package: the system is called through purego on macOS and its own libraries on
+// Windows, so the project needs no C compiler (specification, System libraries).
 func ScanOperatingSystemUse(relativePath string, fileContent []byte) []Violation {
+	cImports := scanCImport(relativePath, fileContent)
+
 	if isInPermittedOperatingSystemDirectory(relativePath) {
-		return nil
+		return cImports
 	}
 
-	violations := scanOperatingSystemFileName(relativePath)
+	violations := slices.Concat(cImports, scanOperatingSystemFileName(relativePath))
 
 	fileSet := token.NewFileSet()
 
@@ -96,6 +101,34 @@ func ScanOperatingSystemUse(relativePath string, fileContent []byte) []Violation
 	violations = append(violations, scanOperatingSystemImports(relativePath, fileSet, parsedFile)...)
 
 	return append(violations, scanRuntimeGOOS(relativePath, fileSet, parsedFile)...)
+}
+
+// scanCImport reports an import of "C". A file that cannot be parsed is left to
+// the compiler in a permitted package, and reported by the caller elsewhere.
+func scanCImport(relativePath string, fileContent []byte) []Violation {
+	fileSet := token.NewFileSet()
+
+	parsedFile, parseError := parser.ParseFile(fileSet, relativePath, fileContent, parser.ImportsOnly)
+	if parseError != nil {
+		return nil
+	}
+
+	var violations []Violation
+
+	for _, importSpecification := range parsedFile.Imports {
+		if importSpecification.Path.Value != strconv.Quote("C") {
+			continue
+		}
+
+		violations = append(violations, Violation{
+			Path:       relativePath,
+			LineNumber: fileSet.Position(importSpecification.Pos()).Line,
+			Rule:       RuleCImport,
+			Detail:     "import \"C\" needs a C compiler; call the system through purego or its own libraries",
+		})
+	}
+
+	return violations
 }
 
 func isInPermittedOperatingSystemDirectory(relativePath string) bool {

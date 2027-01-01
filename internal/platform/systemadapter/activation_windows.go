@@ -32,7 +32,7 @@ var (
 
 // NewApplicationActivator returns this machine's ApplicationActivator. The
 // bridge is ignored.
-func NewApplicationActivator(_ Bridge) WindowsActivator { return NewWindowsActivator(systemDesktop()) }
+func NewApplicationActivator() WindowsActivator { return NewWindowsActivator(systemDesktop()) }
 
 // systemDesktop is Windows' own desktop.
 func systemDesktop() WindowsDesktop {

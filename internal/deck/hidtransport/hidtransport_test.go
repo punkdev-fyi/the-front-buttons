@@ -18,15 +18,14 @@ const deckTestsVariable = "THE_FRONT_BUTTONS_DECK_TESTS"
 func TestWatcher_PassesTheDeckWatcherContract_WithOrWithoutADeck(t *testing.T) {
 	t.Parallel()
 
-	testsupport.RunDeckWatcherContract(t, hidtransport.NewWatcher(hidtransport.DriverHIDAPI))
+	testsupport.RunDeckWatcherContract(t, hidtransport.NewWatcher())
 }
 
-// TestWatcher_SeveralWatchersAtOnce_DoNotCrashHIDAPI enumerates from several
-// watchers on several goroutines at once. hidapi keeps process wide state that
-// is not safe to initialise or enumerate from two threads together; when each
-// watcher initialised it separately, the device contract aborted the test
-// process on the first run against a real deck (evaluation, deck testing).
-func TestWatcher_SeveralWatchersAtOnce_DoNotCrashHIDAPI(t *testing.T) {
+// TestWatcher_SeveralWatchersAtOnce_DoNotCrash enumerates from several
+// watchers on several goroutines at once. When each watcher initialised
+// hidapi separately, the device contract aborted the test process on the first
+// run against a real deck (evaluation, deck testing).
+func TestWatcher_SeveralWatchersAtOnce_DoNotCrash(t *testing.T) {
 	t.Parallel()
 
 	const watcherCount = 8
@@ -35,7 +34,7 @@ func TestWatcher_SeveralWatchersAtOnce_DoNotCrashHIDAPI(t *testing.T) {
 
 	for range watcherCount {
 		group.Go(func() {
-			watcher := hidtransport.NewWatcher(hidtransport.DriverHIDAPI)
+			watcher := hidtransport.NewWatcher()
 
 			for range 4 {
 				_, enumerateError := watcher.Enumerate()
@@ -56,7 +55,7 @@ func TestDevice_PassesTheDeckDeviceContract_OnAnAttachedDeck(t *testing.T) {
 		t.Skipf("set %s=1 with a deck attached to run the device contract (TE6 author gate)", deckTestsVariable)
 	}
 
-	watcher := hidtransport.NewWatcher(hidtransport.DriverHIDAPI)
+	watcher := hidtransport.NewWatcher()
 
 	connections, enumerateError := watcher.Enumerate()
 	if enumerateError != nil || len(connections) == 0 {

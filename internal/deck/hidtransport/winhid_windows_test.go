@@ -21,11 +21,11 @@ const (
 	winhidAbsentPath         = `\\?\hid#vid_fffe&pid_fffe#no-such-device#` + winhidInterfaceClass
 )
 
-func TestWinHID_IsBuiltInAsThePuregoDriver(t *testing.T) {
+func TestWinHID_IsTheSystemDriver(t *testing.T) {
 	t.Parallel()
 
-	if _, isWinHID := builtDrivers[DriverPurego].(*winhidDriver); !isWinHID {
-		t.Errorf("want the purego driver to be the Windows driver, got %T", builtDrivers[DriverPurego])
+	if _, isWinHID := systemDriver().(*winhidDriver); !isWinHID {
+		t.Errorf("want the Windows driver, got %T", systemDriver())
 	}
 }
 
@@ -181,72 +181,4 @@ func TestWinHID_OnTheDeck_ReadKeepsOneReadPendingWithNoKeyPressed(t *testing.T) 
 	if !opened.pending {
 		t.Error("want the read left pending")
 	}
-}
-
-// TestWinHID_OnTheDeck_PathsMatchHIDAPI lists the deck through this driver and
-// through hidapi, when this build holds hidapi, and wants the same paths, and
-// each driver's path to open with the other.
-//
-//nolint:paralleltest // drives the one physical deck
-func TestWinHID_OnTheDeck_PathsMatchHIDAPI(t *testing.T) {
-	if os.Getenv(winhidExperimentVariable) != "1" {
-		t.Skipf("set %s=1 with a deck attached and nothing else holding it", winhidExperimentVariable)
-	}
-
-	hidapi, built := builtDrivers[DriverHIDAPI]
-	if !built {
-		t.Skip("this build holds no hidapi driver to compare with; build with cgo")
-	}
-
-	ours := listWith(t, &winhidDriver{})
-	theirs := listWith(t, hidapi)
-
-	if len(ours) == 0 || len(ours) != len(theirs) {
-		t.Fatalf("want the same devices listed, got %v and from hidapi %v", ours, theirs)
-	}
-
-	for index := range ours {
-		if ours[index] != theirs[index] {
-			t.Errorf("want the same connection, got %+v and from hidapi %+v", ours[index], theirs[index])
-		}
-	}
-
-	opensWith(t, hidapi, ours[0].Path)
-	opensWith(t, &winhidDriver{}, theirs[0].Path)
-}
-
-// opensWith wants path to open, and close, with opener.
-func opensWith(t *testing.T, opener driver, path string) {
-	t.Helper()
-
-	openError := withDriverLock(func() error {
-		opened, pathError := opener.open(path)
-		if pathError != nil {
-			return pathError
-		}
-
-		return opened.close()
-	})
-	if openError != nil {
-		t.Errorf("want %q to open with the other driver, got %v", path, openError)
-	}
-}
-
-func listWith(t *testing.T, listing driver) []deck.Connection {
-	t.Helper()
-
-	var connections []deck.Connection
-
-	listError := withDriverLock(func() error {
-		var enumerateError error
-
-		connections, enumerateError = listing.enumerate(elgatoVendorID)
-
-		return enumerateError
-	})
-	if listError != nil {
-		t.Fatalf("enumerating: %v", listError)
-	}
-
-	return deck.SupportedConnections(connections)
 }

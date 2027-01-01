@@ -1,4 +1,4 @@
-//nolint:testpackage // the agreement tests reach the unexported adapters through Bridge
+//nolint:testpackage // reaches the unexported adapters
 package systemadapter
 
 import (
@@ -20,19 +20,11 @@ const (
 	dockStatusLabel = "AXStatusLabel"
 )
 
-// badgeReadAttempts is how often the badges are read through both bridges
-// before a difference counts, as a badge can change between two reads.
-const badgeReadAttempts = 3
-
 // badgeAnswer is what reading the badges gave: the badges, or the error's
-// words, which are the same through both bridges.
+// words.
 type badgeAnswer struct {
 	badges map[string]string
 	failed string
-}
-
-func (answer badgeAnswer) equal(other badgeAnswer) bool {
-	return answer.failed == other.failed && maps.Equal(answer.badges, other.badges)
 }
 
 func readBadgesFrom(t *testing.T, reader platform.ApplicationBadges) badgeAnswer {
@@ -46,7 +38,7 @@ func readBadgesFrom(t *testing.T, reader platform.ApplicationBadges) badgeAnswer
 	return badgeAnswer{badges: badges, failed: ""}
 }
 
-// processTrusted asks macOS, apart from either adapter, whether this test
+// processTrusted asks macOS, apart from the adapter, whether this test
 // process is trusted for Accessibility.
 func processTrusted(t *testing.T) bool {
 	t.Helper()
@@ -63,54 +55,24 @@ func processTrusted(t *testing.T) bool {
 	return trusted()
 }
 
-func TestBadges_AgreeBetweenBridges(t *testing.T) {
-	t.Parallel()
-
-	var cgo, purego badgeAnswer
-
-	for range badgeReadAttempts {
-		cgo, purego = eachBridge(t, func(t *testing.T, bridge Bridge) badgeAnswer {
-			t.Helper()
-
-			return readBadgesFrom(t, NewApplicationBadges(bridge))
-		})
-
-		if cgo.equal(purego) {
-			return
-		}
-	}
-
-	t.Errorf("want the same badges through both bridges, got cgo %+v and purego %+v", cgo, purego)
-}
-
-// TestPureBadges_ReadsTheDock_AsMacOSAllows reads the Dock through purego
-// with the trust check passed, so the reader itself runs: it gives the same
-// answer as cgo when this process is trusted, and the Dock unreadable when it
-// is not, as Accessibility then refuses every copy.
+// TestPureBadges_ReadsTheDock_AsMacOSAllows reads the Dock with the trust check
+// passed, so the reader itself runs: it reads the Dock when this process is
+// trusted, and finds it unreadable when it is not, as Accessibility then
+// refuses every copy.
 func TestPureBadges_ReadsTheDock_AsMacOSAllows(t *testing.T) {
 	t.Parallel()
 
 	reader := newPureApplicationBadges()
 	reader.trusted = func() bool { return true }
 
+	want := ""
 	if !processTrusted(t) {
-		if got := readBadgesFrom(t, reader); got.failed != errPureDockUnreadable.Error() {
-			t.Fatalf("untrusted: want %q, got %+v", errPureDockUnreadable, got)
-		}
-
-		return
+		want = errPureDockUnreadable.Error()
 	}
 
-	var cgo, purego badgeAnswer
-
-	for range badgeReadAttempts {
-		cgo, purego = readBadgesFrom(t, NewApplicationBadges(BridgeCgo)), readBadgesFrom(t, reader)
-		if cgo.equal(purego) {
-			return
-		}
+	if got := readBadgesFrom(t, reader); got.failed != want {
+		t.Errorf("want the error %q, got %+v", want, got)
 	}
-
-	t.Errorf("want the Dock read as cgo reads it, got cgo %+v and purego %+v", cgo, purego)
 }
 
 func TestPureBadges_BindsEveryMessage(t *testing.T) {

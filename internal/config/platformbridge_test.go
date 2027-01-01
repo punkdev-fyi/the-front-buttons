@@ -12,42 +12,25 @@ func withBridge(value string) string {
 	return strings.Replace(validConfiguration, "pages:\n", "platform_bridge: "+value+"\npages:\n", 1)
 }
 
-// TestDecode_ReadsPlatformBridge: platform_bridge names the bridge the daemon
-// reaches the system through, cgo or purego, and is read as written.
-func TestDecode_ReadsPlatformBridge(t *testing.T) {
+// TestDecode_AcceptsThePuregoPlatformBridge: a file may still say
+// platform_bridge: purego, which changes nothing, and a file without it decodes
+// with none, so saving never writes one in.
+func TestDecode_AcceptsThePuregoPlatformBridge(t *testing.T) {
 	t.Parallel()
 
-	for _, want := range []config.PlatformBridge{config.PlatformBridgeCgo, config.PlatformBridgePurego} {
-		configuration, decodeError := newTestDecoder(t).Decode([]byte(withBridge(string(want))))
-		if decodeError != nil {
-			t.Fatal(decodeError)
-		}
+	configuration, decodeError := newTestDecoder(t).Decode([]byte(withBridge("purego")))
+	if decodeError != nil || configuration.PlatformBridge != config.PlatformBridgePurego {
+		t.Errorf("want purego accepted, got %q (%v)", configuration.PlatformBridge, decodeError)
+	}
 
-		if configuration.PlatformBridge != want || configuration.PlatformBridgeOrDefault() != want {
-			t.Errorf("want %q, got %q (or default %q)",
-				want, configuration.PlatformBridge, configuration.PlatformBridgeOrDefault())
-		}
+	if bare := decodeValidConfiguration(t); bare.PlatformBridge != "" {
+		t.Errorf("want no bridge decoded from a file without one, got %q", bare.PlatformBridge)
 	}
 }
 
-// TestDecode_LeavesPlatformBridgeAbsent_MeaningCgo: a file without
-// platform_bridge decodes with none, so saving it never writes one in, and
-// the daemon takes cgo.
-func TestDecode_LeavesPlatformBridgeAbsent_MeaningCgo(t *testing.T) {
-	t.Parallel()
-
-	configuration := decodeValidConfiguration(t)
-	if configuration.PlatformBridge != "" {
-		t.Fatalf("want no bridge decoded, got %q", configuration.PlatformBridge)
-	}
-
-	if got := configuration.PlatformBridgeOrDefault(); got != config.PlatformBridgeCgo {
-		t.Fatalf("want cgo by default, got %q", got)
-	}
-}
-
-// TestDecode_RefusesAnUnknownPlatformBridge: any value but cgo or purego
-// refuses the whole file, naming the field, with the line it is on.
+// TestDecode_RefusesAnUnknownPlatformBridge: any value but purego,
+// the removed cgo included, refuses the whole file, naming the field, with the
+// line it is on.
 func TestDecode_RefusesAnUnknownPlatformBridge(t *testing.T) {
 	t.Parallel()
 
@@ -55,17 +38,18 @@ func TestDecode_RefusesAnUnknownPlatformBridge(t *testing.T) {
 		value  string
 		reason config.Reason
 	}{
+		"the removed cgo":  {"cgo", config.ReasonUnknownBridge},
 		"another bridge":   {"swift", config.ReasonUnknownBridge},
 		"capitals":         {"Purego", config.ReasonUnknownBridge},
-		"padded":           {`" cgo"`, config.ReasonUnknownBridge},
+		"padded":           {`" purego"`, config.ReasonUnknownBridge},
 		"empty text":       {`""`, config.ReasonUnknownBridge},
 		"a number":         {"1", config.ReasonWrongType},
-		"a list":           {"[cgo]", config.ReasonWrongType},
+		"a list":           {"[purego]", config.ReasonWrongType},
 		"nothing after it": {"", config.ReasonWrongType},
 	} {
 		problem := requireProblem(t, withBridge(check.value), check.reason)
-		if problem.Path != "platform_bridge" || problem.Line == 0 || !strings.Contains(problem.Detail, "cgo") {
-			t.Errorf("%s: want %s at platform_bridge with its line and the values allowed, got %+v",
+		if problem.Path != "platform_bridge" || problem.Line == 0 || !strings.Contains(problem.Detail, "purego") {
+			t.Errorf("%s: want %s at platform_bridge with its line and the value allowed, got %+v",
 				name, check.reason, problem)
 		}
 	}
@@ -83,7 +67,6 @@ func TestEncode_WritesPlatformBridgeOnlyWhenSet(t *testing.T) {
 		want config.PlatformBridge
 	}{
 		{withBridge("purego"), config.PlatformBridgePurego},
-		{withBridge("cgo"), config.PlatformBridgeCgo},
 		{validConfiguration, ""},
 	} {
 		configuration, decodeError := decoder.Decode([]byte(check.file))

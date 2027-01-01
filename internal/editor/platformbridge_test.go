@@ -15,7 +15,7 @@ import (
 func TestEditor_KeepsHandWrittenPlatformBridge(t *testing.T) {
 	t.Parallel()
 
-	for _, want := range []config.PlatformBridge{config.PlatformBridgePurego, config.PlatformBridgeCgo, ""} {
+	for _, want := range []config.PlatformBridge{config.PlatformBridgePurego, ""} {
 		file := copyKeysConfiguration
 		if want != "" {
 			file = strings.Replace(file, "pages:\n", "platform_bridge: "+string(want)+"\npages:\n", 1)

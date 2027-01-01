@@ -114,7 +114,7 @@ func run() int {
 	flag.Parse()
 
 	if status, answered := answerOneShot(*accessibilityCheck, *printName, *printLaunchAgent, *printScheduledTask,
-		*taskUser, *configPathOverride); answered {
+		*taskUser); answered {
 		return status
 	}
 
@@ -187,15 +187,14 @@ func exitStatus(runContext context.Context, logger *slog.Logger, startError erro
 }
 
 // answerOneShot handles the flags that answer one question and exit, before
-// any log or deck is opened, and reports whether one did. The Accessibility
-// check asks through the configuration file's platform bridge.
+// any log or deck is opened, and reports whether one did.
 func answerOneShot(
 	accessibilityCheck, printName, printLaunchAgent, printScheduledTask bool,
-	taskUser, configPathOverride string,
+	taskUser string,
 ) (int, bool) {
 	switch {
 	case accessibilityCheck:
-		if systemadapter.AccessibilityTrusted(oneShotBridge(configPathOverride)) {
+		if systemadapter.AccessibilityTrusted() {
 			return 0, true
 		}
 
@@ -406,9 +405,8 @@ func buildCatalogue() (catalogue, error) {
 	return catalogue{model: model, grid: grid, registry: registry, presetTable: presetTable}, nil
 }
 
-// buildCore builds the renderer, icons and shared adapters on a catalogue,
-// with the applications' icons read through the platform bridge.
-func buildCore(parts catalogue, bridge systemadapter.Bridge) (core, error) {
+// buildCore builds the renderer, icons and shared adapters on a catalogue.
+func buildCore(parts catalogue) (core, error) {
 	model := parts.model
 
 	icons, iconError := tablericons.Load()
@@ -428,23 +426,21 @@ func buildCore(parts catalogue, bridge systemadapter.Bridge) (core, error) {
 
 	return core{
 		catalogue: parts, renderer: renderer, icons: icons,
-		iconFiles: usericons.NewFolder(""), appIcons: systemadapter.NewApplicationIcons(bridge),
+		iconFiles: usericons.NewFolder(""), appIcons: systemadapter.NewApplicationIcons(),
 		mirror: deckmirror.New(mirrorSubscribers), mural: nil,
 	}, nil
 }
 
 // configured is what start builds from the configuration file before the
-// editor and the daemon: the core, the store, the bridges read from the file
-// and the HID watcher using them.
+// editor and the daemon: the core, the store and the HID watcher.
 type configured struct {
 	built   core
 	store   *config.Store
-	bridges bridgeChoice
 	watcher *hidtransport.Watcher
 }
 
-// openConfiguration chooses the configuration file, reads its platform bridge
-// once, before any adapter is built, and builds the core through it.
+// openConfiguration chooses the configuration file and builds the store
+// and the core for it.
 func openConfiguration(runContext context.Context, logger *slog.Logger, configPathOverride string) (configured, error) {
 	parts, catalogueError := buildCatalogue()
 	if catalogueError != nil {
@@ -459,16 +455,15 @@ func openConfiguration(runContext context.Context, logger *slog.Logger, configPa
 	logStarting(runContext, logger, parts, configPath)
 
 	store := config.NewStore(configPath, parts.decoder(), config.LocalFileSystem{})
-	bridges, watcher := startBridges(runContext, logger, store)
 
-	built, buildError := buildCore(parts, bridges.platform)
+	built, buildError := buildCore(parts)
 	if buildError != nil {
 		return configured{}, buildError
 	}
 
 	built.iconFiles = usericons.NewFolder(filepath.Join(filepath.Dir(configPath), iconsFolderName))
 
-	return configured{built: built, store: store, bridges: bridges, watcher: watcher}, nil
+	return configured{built: built, store: store, watcher: hidtransport.NewWatcher()}, nil
 }
 
 func start(
@@ -483,12 +478,12 @@ func start(
 		return openError
 	}
 
-	built, store, bridges := opened.built, opened.store, opened.bridges
+	built, store := opened.built, opened.store
 
 	configurations := make(chan config.Configuration, 1)
 
 	go store.Watch(runContext, configurationPollInterval,
-		acceptConfigurations(runContext, configurations, logger, bridges.asked), logger)
+		func(accepted config.Configuration) { offerLatest(configurations, accepted) }, logger)
 
 	counters := diagnostics.NewCounters()
 	credentials := systemadapter.NewKeyringCredentialStore()
@@ -512,12 +507,12 @@ func start(
 	keyPresser := systemadapter.NewKeyPresser(daemonContext, func() {
 		permissionGranted.Store(true)
 		stopDaemon()
-	}, bridges.platform)
+	})
 
 	runner := daemon.New(daemonOptions(built, logger, counters, credentials,
 		githubactions.NewClient(newGitHubHTTPClient(), credentials, counters),
 		opened.watcher, editorLogin, keyPresser,
-		newFilePageMemory(daemonContext, stateDirectory, logger), bridges.platform))
+		newFilePageMemory(daemonContext, stateDirectory, logger)))
 
 	runError := runner.Run(daemonContext, configurations)
 
@@ -673,8 +668,7 @@ func newAPIHTTPClient() *http.Client {
 	return httpClient
 }
 
-// daemonOptions wires the adapters into the daemon, the macOS ones through
-// the platform bridge. It is separate from start so the composition can be
+// daemonOptions wires the adapters into the daemon. It is separate from start so the composition can be
 // tested with fakes in place of the deck and GitHub.
 func daemonOptions(
 	built core,
@@ -686,7 +680,6 @@ func daemonOptions(
 	editorLogin func() string,
 	keyPresser systemadapter.AskingKeyPresser,
 	pageMemory daemon.PageMemory,
-	bridge systemadapter.Bridge,
 ) daemon.Options {
 	return daemon.Options{
 		Watcher:  watcher,
@@ -695,16 +688,16 @@ func daemonOptions(
 		Ports: brick.Ports{
 			URLOpener:           systemadapter.NewURLOpener(),
 			ApplicationLauncher: systemadapter.NewApplicationLauncher(),
-			ApplicationQuitter:  systemadapter.NewApplicationQuitter(bridge),
-			ClipboardWriter:     systemadapter.NewClipboardWriter(bridge),
-			ClipboardReader:     systemadapter.NewClipboardReader(bridge),
+			ApplicationQuitter:  systemadapter.NewApplicationQuitter(),
+			ClipboardWriter:     systemadapter.NewClipboardWriter(),
+			ClipboardReader:     systemadapter.NewClipboardReader(),
 			MuralTimer:          built.mural,
 			MuralBoard:          built.mural,
 			PipelineProvider:    pipelineProvider,
 			EditorAddress:       editorLogin,
 			KeyPresser:          keyPresser,
 			MediaPlayer:         systemadapter.NewMediaPlayer(),
-			WindowCycler:        systemadapter.NewWindowCycler(keyPresser.RequestAccessibility, bridge),
+			WindowCycler:        systemadapter.NewWindowCycler(keyPresser.RequestAccessibility),
 			ShortcutPresser:     keyPresser,
 		},
 		Logger:          logger,
@@ -714,8 +707,8 @@ func daemonOptions(
 		Counters:        counters,
 		CredentialStore: credentials,
 		IconFiles:       built.iconFiles,
-		Activator:       systemadapter.NewApplicationActivator(bridge),
-		Badges:          systemadapter.NewApplicationBadges(bridge),
+		Activator:       systemadapter.NewApplicationActivator(),
+		Badges:          systemadapter.NewApplicationBadges(),
 		AppIcons:        built.appIcons,
 		Mirror:          built.mirror,
 		PageMemory:      pageMemory,

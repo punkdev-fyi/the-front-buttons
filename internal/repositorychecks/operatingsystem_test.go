@@ -96,7 +96,7 @@ func TestScanOperatingSystemUse_AllowsStringThatMentionsRuntimeGOOS(t *testing.T
 func TestScanOperatingSystemUse_ReportsImport_WhenOutsidePermittedPackages(t *testing.T) {
 	t.Parallel()
 
-	forbiddenImportPaths := []string{"syscall", "C", "golang.org/x/sys/unix", "golang.org/x/sys/windows", "os/exec"}
+	forbiddenImportPaths := []string{"syscall", "golang.org/x/sys/unix", "golang.org/x/sys/windows", "os/exec"}
 
 	for _, forbiddenImportPath := range forbiddenImportPaths {
 		t.Run(forbiddenImportPath, func(t *testing.T) {
@@ -111,6 +111,26 @@ func TestScanOperatingSystemUse_ReportsImport_WhenOutsidePermittedPackages(t *te
 					repositorychecks.RuleOperatingSystemImport, forbiddenImportPath, rulesOf(violations))
 			}
 		})
+	}
+}
+
+// TestScanOperatingSystemUse_ReportsCImport_InEveryPackage: the project holds
+// no C and builds with no C compiler, so not even the packages permitted to
+// reach the operating system may import "C".
+func TestScanOperatingSystemUse_ReportsCImport_InEveryPackage(t *testing.T) {
+	t.Parallel()
+
+	for _, relativePath := range []string{
+		"internal/live/hub.go",
+		"internal/platform/systemadapter/quit_darwin.go",
+		"internal/platform/objcbridge/core_darwin.go",
+		"internal/deck/hidtransport/hidapi_driver.go",
+	} {
+		violations := repositorychecks.ScanOperatingSystemUse(relativePath, []byte("package any\n\nimport \"C\"\n"))
+
+		if !containsRule(violations, repositorychecks.RuleCImport) {
+			t.Errorf("%s: want a %s violation, got %v", relativePath, repositorychecks.RuleCImport, rulesOf(violations))
+		}
 	}
 }
 

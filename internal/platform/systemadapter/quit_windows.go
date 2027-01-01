@@ -57,7 +57,7 @@ type ApplicationQuitter struct{}
 
 // NewApplicationQuitter returns this machine's ApplicationQuitter. The bridge
 // is ignored.
-func NewApplicationQuitter(_ Bridge) ApplicationQuitter { return ApplicationQuitter{} }
+func NewApplicationQuitter() ApplicationQuitter { return ApplicationQuitter{} }
 
 // QuitApplication closes the application's own windows. An application not
 // running has none, and is left alone.

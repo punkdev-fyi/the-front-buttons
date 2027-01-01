@@ -173,8 +173,8 @@ func (calls *iconCalls) selectors() []iconSelector {
 	}
 }
 
-// pureApplicationIcons reads applications' icons through purego, sending
-// AppKit the same messages as the cgo adapter, behind the same decisions.
+// pureApplicationIcons reads applications' icons through purego,
+// sending AppKit messages behind the decisions in appicons.go.
 type pureApplicationIcons struct {
 	icons MacOSApplicationIcons
 }
@@ -218,7 +218,7 @@ func iconLookupThrough(bind func() (*iconCalls, error)) IconLookup {
 // readApplicationIcon reads one application's icon as PNG bytes.
 func (calls *iconCalls) readApplicationIcon(request IconRequest) ([]byte, error) {
 	// NSString stringWithUTF8String: gives nil for text that is not UTF-8,
-	// which the cgo adapter reports as no application.
+	// which is reported as no application.
 	if !utf8.ValidString(request.Target) {
 		return nil, fmt.Errorf("%w: %q", platform.ErrApplicationNotFound, request.Target)
 	}

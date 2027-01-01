@@ -5357,3 +5357,26 @@ Dell. V1: a week of daily use with `platform_bridge: purego`, the acting
 agreement tests run under the desktop lock, Accessibility granted so the
 window lists compare, and the logs compared, before deciding whether cgo
 goes.
+
+### cgo removed, 1 January 2027
+
+The author decided that cgo goes, after running purego daily since 16 November
+2026 "with no issues at all". This amends TD3, which chose go-hid.
+
+What the record showed before the removal:
+
+- **The log:** 330 key presses through purego, with one error, a tfii link that
+  failed to open. They opened applications, sent shortcuts, and drove Spotify and
+  every Mural key, the two that write or read the clipboard included.
+- **The comparison tests, run one last time:** both deck drivers listed the same
+  41 interfaces of 25 devices; application icons matched pixel for pixel; Dock
+  badges and the running applications matched; and each quit Calculator by bundle
+  identifier, by name and by name with .app.
+- **Not compared:** window lists and raising a window, as the test program has no
+  Accessibility permission, and no JetBrains window key had been pressed through
+  purego. The Windows driver was not run again.
+
+After it, every test passes under the race detector with `CGO_ENABLED=0`, and the
+tree vets for Windows. The build installed on the arm64 Mac starts and reads the
+Dock. No deck was attached, so the deck has not been driven by a build made with
+cgo off.

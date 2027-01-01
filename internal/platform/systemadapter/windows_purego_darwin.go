@@ -260,7 +260,7 @@ func (snapshot *pureWindows) Windows() []AppWindow { return snapshot.windows }
 
 // Raise brings one window forward: restored if minimised, raised, made its
 // application's main window, and its application made frontmost, all through
-// Accessibility, as the cgo adapter does. Only the raise itself decides the
+// Accessibility. Only the raise itself decides the
 // answer; the other steps are made whatever they give.
 func (snapshot *pureWindows) Raise(index int) error {
 	if index < 0 || index >= len(snapshot.held) {

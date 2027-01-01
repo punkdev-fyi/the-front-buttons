@@ -1,4 +1,4 @@
-//nolint:testpackage // the agreement tests reach the unexported adapters through Bridge
+//nolint:testpackage // reaches the unexported adapters
 package systemadapter
 
 import (
@@ -111,27 +111,14 @@ func checkAttributeNames(t *testing.T, names map[string]string) {
 	}
 }
 
-func TestActivation_AgreesBetweenBridges_OnAnApplicationNotRunning(t *testing.T) {
+func TestPureActivation_ReportsAnApplicationNotRunning(t *testing.T) {
 	t.Parallel()
 
 	for name, identifier := range map[string]string{"unknown": activationNotRunning, "empty": ""} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			cgo, purego := eachBridge(t, func(t *testing.T, bridge Bridge) error {
-				t.Helper()
-
-				return NewApplicationActivator(bridge).ActivateApplication(t.Context(), identifier)
-			})
-
-			if !errors.Is(cgo, platform.ErrApplicationNotRunning) || !errors.Is(purego, platform.ErrApplicationNotRunning) {
-				t.Fatalf("want ErrApplicationNotRunning through both, got cgo %v and purego %v", cgo, purego)
-			}
-
-			if cgo.Error() != purego.Error() {
-				t.Errorf("want the same error through both, got cgo %q and purego %q", cgo, purego)
-			}
-		})
+		activateError := NewApplicationActivator().ActivateApplication(t.Context(), identifier)
+		if !errors.Is(activateError, platform.ErrApplicationNotRunning) {
+			t.Errorf("%s: want ErrApplicationNotRunning, got %v", name, activateError)
+		}
 	}
 }
 
@@ -341,44 +328,38 @@ func TestPureActivation_AsksAccessibilityThenAppKit_AndReleasesWhatItTook(t *tes
 	witness.balanced()
 }
 
-// TestActivation_BringsFinderForward_ThroughEachBridge acts: it brings Finder
-// to the front through each bridge, reads the focused application back
-// through Accessibility, and puts the application that was in front back.
+// TestPureActivation_BringsFinderForward acts: it brings Finder to the front,
+// reads the focused application back through Accessibility, and puts the
+// application that was in front back.
 //
-//nolint:paralleltest // acting tests run one at a time, under the desktop lock
-func TestActivation_BringsFinderForward_ThroughEachBridge(t *testing.T) {
+//nolint:paralleltest // acting tests run one at a time
+func TestPureActivation_BringsFinderForward(t *testing.T) {
 	actingAllowed(t)
 
 	finder := runningProcessOf(t, activationFinder)
 
-	eachBridge(t, func(t *testing.T, bridge Bridge) struct{} {
-		t.Helper()
+	before, readError := pureFocusedProcess(systemAccessibility())
+	if readError != nil {
+		t.Fatalf("reading the focused application: %v", readError)
+	}
 
-		before, readError := pureFocusedProcess(systemAccessibility())
-		if readError != nil {
-			t.Fatalf("reading the focused application: %v", readError)
-		}
+	activateError := NewApplicationActivator().ActivateApplication(t.Context(), activationFinder)
+	if activateError != nil {
+		t.Fatalf("activating Finder: %v", activateError)
+	}
 
-		activateError := NewApplicationActivator(bridge).ActivateApplication(t.Context(), activationFinder)
-		if activateError != nil {
-			t.Fatalf("activating Finder: %v", activateError)
-		}
+	if after, _ := pureFocusedProcess(systemAccessibility()); after != finder {
+		t.Errorf("want Finder (process %d) focused, got process %d", finder, after)
+	}
 
-		if after, _ := pureFocusedProcess(systemAccessibility()); after != finder {
-			t.Errorf("want Finder (process %d) focused, got process %d", finder, after)
-		}
-
-		restoreFocus(t, before)
-
-		return struct{}{}
-	})
+	restoreFocus(t, before)
 }
 
 // TestPureActivation_BringsFinderForward_ThroughAppKitAlone acts: with the
 // Accessibility request made to do nothing, only AppKit's activateWithOptions:
 // can bring Finder forward.
 //
-//nolint:paralleltest // acting tests run one at a time, under the desktop lock
+//nolint:paralleltest // acting tests run one at a time
 func TestPureActivation_BringsFinderForward_ThroughAppKitAlone(t *testing.T) {
 	actingAllowed(t)
 

@@ -20,7 +20,7 @@ const (
 	frontmostAttribute          = "AXFrontmost"
 )
 
-// The purego activator's waits, the same as the cgo adapter's: half a second
+// The activator's waits: half a second
 // to come to the front, checked every 20 milliseconds, of which Accessibility
 // alone has a fifth of a second before AppKit is asked as well.
 const (
@@ -92,8 +92,7 @@ var activationBinding = objcbridge.Bind(func() (activationMessages, error) {
 	}, nil
 })
 
-// pureApplicationActivator brings applications to the front through purego,
-// making the same calls as the cgo adapter.
+// pureApplicationActivator brings applications to the front through purego.
 type pureApplicationActivator struct {
 	messages      func() (activationMessages, error)
 	accessibility accessibilityCalls
@@ -112,8 +111,7 @@ func newPureApplicationActivator() pureApplicationActivator {
 
 // ActivateApplication brings the application to the front, if it is not there
 // already, and waits until it is: through Accessibility first, and through
-// AppKit only if that has not worked within a fifth of a second, as the cgo
-// adapter does.
+// AppKit only if that has not worked within a fifth of a second.
 func (activator pureApplicationActivator) ActivateApplication(
 	activateContext context.Context,
 	identifier string,

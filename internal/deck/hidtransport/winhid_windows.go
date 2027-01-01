@@ -17,7 +17,10 @@ import (
 // backend does. Its decisions are in winhidcore.go, which every system
 // builds; this file holds only the Windows calls.
 
-func init() { builtDrivers[DriverPurego] = &winhidDriver{} } //nolint:gochecknoinits // registers the driver
+// systemDriver is the one HID driver this system's build holds.
+//
+//nolint:ireturn // each system's build gives its own driver
+func systemDriver() driver { return &winhidDriver{} }
 
 // The Win32 values the driver uses: SetupDiGetClassDevsW's flags for present
 // devices listed by interface (setupapi.h), the input buffers hidapi asks the

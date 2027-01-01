@@ -11,23 +11,8 @@ const WriteAttempts = writeAttempts
 // ErrHandleGone is what every handle call returns once its device is removed.
 var ErrHandleGone = errHandleGone
 
-// NewWatcherOver returns a watcher driving fake, as if fake were the only
-// driver built in.
-func NewWatcherOver(fake *FakeDriver) *Watcher {
-	return newWatcher(DriverHIDAPI, map[DriverName]driver{DriverHIDAPI: fake})
-}
-
-// NewWatcherWithDrivers returns a watcher choosing among fakes built in under
-// the names given, so the choice can be tested whatever this binary holds.
-func NewWatcherWithDrivers(asked DriverName, built ...DriverName) *Watcher {
-	drivers := map[DriverName]driver{}
-
-	for _, name := range built {
-		drivers[name] = NewFakeDriver()
-	}
-
-	return newWatcher(asked, drivers)
-}
+// NewWatcherOver returns a watcher driving fake in place of the system's driver.
+func NewWatcherOver(fake *FakeDriver) *Watcher { return &Watcher{driver: fake} }
 
 // TestDriver lets the external tests drive a driver directly, holding the
 // process wide lock where the watcher would.
@@ -38,16 +23,8 @@ type TestDriver struct {
 // AsTestDriver wraps the fake for the driver contract.
 func (fake *FakeDriver) AsTestDriver() TestDriver { return TestDriver{inner: fake} }
 
-// BuiltInDrivers wraps every driver built into this test binary.
-func BuiltInDrivers() map[DriverName]TestDriver {
-	wrapped := map[DriverName]TestDriver{}
-
-	for name, built := range builtDrivers {
-		wrapped[name] = TestDriver{inner: built}
-	}
-
-	return wrapped
-}
+// SystemDriver wraps this system's own driver.
+func SystemDriver() TestDriver { return TestDriver{inner: systemDriver()} }
 
 // Enumerate lists the devices of one vendor.
 func (wrapped TestDriver) Enumerate(vendorID uint16) ([]deck.Connection, error) {

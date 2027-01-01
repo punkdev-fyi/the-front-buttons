@@ -13,8 +13,7 @@ import (
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
-// errPureClipboardRefused reports a pasteboard that would not take the text,
-// as the cgo adapter's errClipboardRefused does.
+// errPureClipboardRefused reports a pasteboard that would not take the text.
 var errPureClipboardRefused = errors.New("the clipboard refused the text")
 
 // clipboardNames are the class, selectors and constant the clipboard binds,
@@ -116,7 +115,7 @@ func writeClipboard(binding func() (clipboardMessages, error), text string) erro
 }
 
 // writePasteboard clears the pasteboard and puts text on it as plain text.
-// As the cgo adapter's C string does, the text ends at its first NUL, and
+// As a C string does, the text ends at its first NUL, and
 // text that is not UTF-8 is refused once the pasteboard is cleared.
 func writePasteboard(messages clipboardMessages, pasteboard objc.ID, text string) error {
 	text, _, _ = strings.Cut(text, "\x00")

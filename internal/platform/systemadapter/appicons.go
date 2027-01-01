@@ -41,7 +41,7 @@ type IconRequest struct {
 }
 
 // IconLookup finds an application and returns its icon as PNG bytes,
-// ApplicationIconPixels square. On macOS it is AppKit, behind cgo.
+// ApplicationIconPixels square. On macOS it is AppKit, through purego.
 type IconLookup func(lookupContext context.Context, request IconRequest) ([]byte, error)
 
 // MacOSApplicationIcons is the ApplicationIcons adapter on macOS. The decisions
@@ -124,7 +124,7 @@ type WindowsBitmap struct {
 }
 
 // WindowsShellImage asks the shell for an item's picture. On Windows it is
-// IShellItemImageFactory, reached without cgo.
+// IShellItemImageFactory.
 type WindowsShellImage func(readContext context.Context, request WindowsIconRequest) (WindowsBitmap, error)
 
 // WindowsApplicationIcons is the ApplicationIcons adapter on Windows. The

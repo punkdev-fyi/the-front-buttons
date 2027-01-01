@@ -1,10 +1,8 @@
-# Installing on Windows without a C compiler
+# Installing on Windows
 
-This guide installs The Front Buttons on Windows 10 or 11 built without cgo,
-so it needs no C compiler: the deck is driven through Windows' own `hid.dll`
-and `setupapi.dll` by the purego driver, not through hidapi. Nothing here
-needs administrator rights. [SETUP.md](SETUP.md) covers the default build,
-which needs gcc on Windows; this guide replaces its Windows steps.
+This guide installs The Front Buttons on Windows 10 or 11. The deck is driven
+through Windows' own `hid.dll` and `setupapi.dll`, so no C compiler and no driver
+is needed. Nothing here needs administrator rights.
 
 Every command is for PowerShell, run from the folder you cloned into unless it
 says otherwise.
@@ -29,18 +27,17 @@ git clone https://github.com/punkdev-fyi/the-front-buttons.git
 cd the-front-buttons
 ```
 
-To update later, stop the daemon (step 6), then `git pull` and build again.
+To update later, stop the daemon (step 5), then `git pull` and build again.
 
-## 2. Build without cgo
+## 2. Build
 
 ```powershell
 $env:CGO_ENABLED = "0"
 go build -ldflags "-H=windowsgui" -o the-front-buttons.exe ./cmd/the-front-buttons
 ```
 
-- `CGO_ENABLED` set to 0 leaves out every file that needs a C compiler. The
-  build then holds only the purego HID driver, so it is the one used whatever
-  the setting says.
+- `CGO_ENABLED` set to 0 builds with Go alone. With it on, Go compiles a part of
+  its own runtime with a C compiler.
 - `-H=windowsgui` builds it without a console window. The install script
   refuses a console build, which would keep a window open at every logon and
   stop the daemon when that window closed.
@@ -50,27 +47,7 @@ go build -ldflags "-H=windowsgui" -o the-front-buttons.exe ./cmd/the-front-butto
 The scheduled task runs the binary from where you built it, so build it in a
 folder you will keep.
 
-## 3. Say purego in the configuration
-
-The configuration file is `%AppData%\the-front-buttons\config.yaml`. If you
-have one from before, add this line under `schema_version`:
-
-```yaml
-schema_version: 1
-platform_bridge: purego
-pages:
-  ...
-```
-
-If you have no file yet, start the daemon first (step 4): it creates one when
-the editor saves its first page, and you can add the line then.
-
-A build without cgo uses purego even without the line, but logs a warning at
-every start that cgo was asked for and is not in the build. The line keeps the
-log quiet and says what you meant. [CONFIGURATION.md](CONFIGURATION.md)
-describes the setting in full.
-
-## 4. Start it at every logon
+## 3. Start it at every logon
 
 ```powershell
 scripts\install-windows.ps1 -BinaryPath .\the-front-buttons.exe
@@ -86,18 +63,16 @@ which allows this one script and changes no setting:
 powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -BinaryPath .\the-front-buttons.exe
 ```
 
-## 5. Check it is running on purego
+## 4. Check it is running
 
-The log is in `%AppData%\the-front-buttons\state\`. Its first lines after a
-start say which bridge it uses:
+The log is in `%AppData%\the-front-buttons\state\`:
 
 ```powershell
-Select-String -Path "$env:AppData\the-front-buttons\state\the-front-buttons.log" -Pattern '"platform bridge"','"deck"' | Select-Object -Last 3
+Select-String -Path "$env:AppData\the-front-buttons\state\the-front-buttons.log" -Pattern '"deck"' | Select-Object -Last 3
 ```
 
-You want a `platform bridge` line with `"asked":"purego"` and
-`"hid":"purego"`, then a `deck` line with `"state":"connected"`. A deck reported
-as busy is held by another program, most often Elgato's software.
+You want a `deck` line with `"state":"connected"`. A deck reported as busy is
+held by another program, most often Elgato's software.
 
 Open the editor with a one time login link:
 
@@ -105,7 +80,7 @@ Open the editor with a one time login link:
 .\the-front-buttons.exe -open-editor | Out-Null
 ```
 
-## 6. Stop, rebuild and start again
+## 5. Stop, rebuild and start again
 
 Windows cannot signal a program with no console, and ending the task kills it
 with its last images left on the deck. Ask it to stop instead, which blanks the
@@ -122,7 +97,7 @@ The `| Out-Null` makes PowerShell wait for the windowless binary. Then rebuild
 Start-ScheduledTask -TaskName "The Front Buttons"
 ```
 
-## 7. Uninstall
+## 6. Uninstall
 
 ```powershell
 scripts\uninstall-windows.ps1 -BinaryPath .\the-front-buttons.exe
@@ -145,13 +120,12 @@ leaves the configuration, the log and any secrets in Credential Manager.
 | Bringing an application forward | Works. An application key, and an app screen's key before its key presses, restores the application's window and puts it in front, holding Alt for that moment so Windows lets a background program take the focus. An application whose only window is hidden, as one closed to the notification area, counts as not running and is launched, which brings most such applications back. A Store app whose window belongs to ApplicationFrameHost is launched too, and the shell brings back the one running. |
 | Window cycling, Dock style badges, Spotify | Not available on Windows; the editor marks them so. For window cycling, a `press_shortcut` key with Alt+Tab as its Windows half switches to the window used last |
 
-The deck itself has passed its checks through the purego driver on macOS, and
-runs on a Windows machine through the same driver. The checks below test the
+The deck runs on a Windows machine through this driver. The checks below test the
 Windows driver on its own.
 
 ## Checking the deck driver on Windows
 
-With the daemon stopped (step 6) and the deck plugged in and held by nothing
+With the daemon stopped (step 5) and the deck plugged in and held by nothing
 else:
 
 1. Without the deck, the driver's own logic and its Windows calls:
@@ -164,16 +138,15 @@ else:
 
    ```powershell
    $env:THE_FRONT_BUTTONS_EXPERIMENT = "1"
-   go test ./internal/deck/hidtransport/ -run 'WinHID_OnTheDeck|TestDriverContract_HoldsForEachBuiltInDriver_OnAnAttachedDeck' -v
+   go test ./internal/deck/hidtransport/ -run 'WinHID_OnTheDeck|TestDriverContract_HoldsForTheSystemDriver_OnAnAttachedDeck' -v
    ```
 
 3. The drawing speed and key presses, which need you at the deck to press
    keys while experiment 1 runs:
 
    ```powershell
-   $env:THE_FRONT_BUTTONS_EXPERIMENT_DRIVER = "purego"
    go test ./internal/deck/hidtransport/ -run TestExperiment -v
-   Remove-Item Env:THE_FRONT_BUTTONS_EXPERIMENT, Env:THE_FRONT_BUTTONS_EXPERIMENT_DRIVER
+   Remove-Item Env:THE_FRONT_BUTTONS_EXPERIMENT
    ```
 
 4. By hand: with the daemon running, unplug the deck, wait five seconds and
@@ -208,9 +181,9 @@ draw them, and need neither the deck nor the daemon:
 - **The install script says the binary is a console build.** Build again with
   `-ldflags "-H=windowsgui"` (step 2).
 - **The log says the deck is busy.** Quit Elgato's Stream Deck software, then
-  stop and start the daemon (step 6).
-- **The log says cgo was asked for and is not in the build.** Add
-  `platform_bridge: purego` to the configuration (step 3).
+  stop and start the daemon (step 5).
+- **The log refuses the configuration with `unknown_bridge`.** The file says
+  `platform_bridge: cgo`, which is gone. Remove the line.
 - **No log file appears.** Check the task is running with
   `Get-ScheduledTask -TaskName "The Front Buttons"`; its state should be
   Running.

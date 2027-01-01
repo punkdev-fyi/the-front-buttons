@@ -5,16 +5,16 @@ it needs on macOS.
 
 ## Running
 
-From the repository root, with Go 1.27.5 and a C compiler (cgo is used for USB HID):
+From the repository root, with Go 1.27.5:
 
 ```bash
-go run ./cmd/the-front-buttons
+CGO_ENABLED=0 go run ./cmd/the-front-buttons
 ```
 
 `go run` is always a valid way to run it. To build a binary instead:
 
 ```bash
-go build -o the-front-buttons ./cmd/the-front-buttons
+CGO_ENABLED=0 go build -o the-front-buttons ./cmd/the-front-buttons
 ```
 
 On Windows, build it without a console window, which the install script
@@ -22,14 +22,13 @@ requires (otherwise a console stays open at every logon, and closing it stops
 the program; the log is in the state folder below either way):
 
 ```powershell
+$env:CGO_ENABLED = "0"
 go build -ldflags "-H=windowsgui" -o the-front-buttons.exe ./cmd/the-front-buttons
 ```
 
-The Windows build needs a gcc on the `PATH` for cgo; without one Go turns cgo
-off and the build fails in `go-hid` with `undefined: BusUnknown`. MSYS2's
-`mingw-w64-ucrt-x86_64-gcc`, with `C:\msys64\ucrt64\bin` on the `PATH`, works.
-To build on Windows with no C compiler at all, through purego, follow
-[WINDOWS.md](WINDOWS.md) instead.
+`CGO_ENABLED=0` builds with Go alone. The project holds no C, but with cgo on Go
+compiles a part of its own runtime with a C compiler, which would then be
+needed. [WINDOWS.md](WINDOWS.md) is a full guide to installing on Windows.
 
 It reads its configuration from the per machine file and prints the editor's
 address:

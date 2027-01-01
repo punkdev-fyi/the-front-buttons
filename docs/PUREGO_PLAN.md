@@ -1,5 +1,9 @@
 # Plan: calling macOS without cgo
 
+> **Finished 1 January 2027.** The cgo code, go-hid and the setting that chose
+> between the two are gone, and purego is the only way the macOS code reaches the
+> system. What follows is the record of how it was done, left as it was written.
+
 The Front Buttons calls macOS through cgo in two places: the HID library
 github.com/sstallion/go-hid, which bundles hidapi's C code, and seven
 Objective-C files in `internal/platform/systemadapter/`. Both need a C
