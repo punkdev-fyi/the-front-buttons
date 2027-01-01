@@ -1,6 +1,6 @@
 module github.com/TheScottBot/the-front-buttons/tools
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/evanw/esbuild/cmd/esbuild

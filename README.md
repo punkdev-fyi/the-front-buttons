@@ -23,7 +23,7 @@ tested in CI, and runs on a Windows machine with the deck.
 
 ## Run it
 
-You need Go 1.27.4 and a C compiler. Close Elgato's own software first.
+You need Go 1.27.5 and a C compiler. Close Elgato's own software first.
 
 ```bash
 go run ./cmd/the-front-buttons

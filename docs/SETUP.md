@@ -5,7 +5,7 @@ it needs on macOS.
 
 ## Running
 
-From the repository root, with Go 1.27.4 and a C compiler (cgo is used for USB HID):
+From the repository root, with Go 1.27.5 and a C compiler (cgo is used for USB HID):
 
 ```bash
 go run ./cmd/the-front-buttons
