@@ -87,6 +87,10 @@ func TestDaemon_DrawsAKeysOwnIconFile_OrTheMissingMarker(t *testing.T) {
 			t.Error("want the missing marker on the key whose file is gone")
 		}
 
+		if counted := running.counters.Snapshot()["render_failures.icon_file"]; counted != 1 {
+			t.Errorf("want the file that could not be drawn counted once, got %d", counted)
+		}
+
 		running.stop(t)
 	})
 }

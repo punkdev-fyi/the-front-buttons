@@ -62,14 +62,14 @@ func fieldAsks(schema brick.Schema) []string {
 
 // fixedGroupViews are the drawer's own groups, each shown in a section named
 // by its size, smallest first, as the drawer has always listed them.
-func fixedGroupViews() []appGroupView {
+func (pages *pageHandlers) fixedGroupViews() []appGroupView {
 	sizes := ownGroupSizes()
 	views := make([]appGroupView, 0, len(sizes))
 
 	for name, size := range sizes {
-		views = append(views, appGroupView{
-			Name: name, Label: size.label, Width: size.width, Height: size.height, Size: name,
-		})
+		views = append(views, pages.markGroupNotHere(appGroupView{
+			Name: name, Label: size.label, Width: size.width, Height: size.height, Size: name, About: "",
+		}, size.parts))
 	}
 
 	slices.SortFunc(views, func(first appGroupView, second appGroupView) int {

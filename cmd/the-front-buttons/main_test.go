@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -186,10 +187,100 @@ func TestLog_ReachesTheFile_WhenStandardErrorFails(t *testing.T) {
 
 	var file bytes.Buffer
 
-	logger := slog.New(slog.NewJSONHandler(logDestination(&file, brokenStandardError{}), nil))
+	logger := slog.New(slog.NewJSONHandler(logDestination(&file, brokenStandardError{}, true), nil))
 	logger.InfoContext(t.Context(), "written")
 
 	if !strings.Contains(file.String(), `"msg":"written"`) {
 		t.Fatalf("want the line in the file, got %q", file.String())
+	}
+}
+
+// TestLog_GoesToStandardErrorOnlyFromATerminal: the login agent keeps what the
+// daemon writes to standard error, so a second copy of the log would pile up
+// there; only a person watching a terminal sees one.
+func TestLog_GoesToStandardErrorOnlyFromATerminal(t *testing.T) {
+	t.Parallel()
+
+	for _, fromTerminal := range []bool{true, false} {
+		var file, standardError bytes.Buffer
+
+		logger := slog.New(slog.NewJSONHandler(logDestination(&file, &standardError, fromTerminal), nil))
+		logger.InfoContext(t.Context(), "written")
+
+		if file.Len() == 0 || (standardError.Len() > 0) != fromTerminal {
+			t.Errorf("from a terminal %t: want the file written and standard error only then, got %q and %q",
+				fromTerminal, file.String(), standardError.String())
+		}
+	}
+}
+
+// TestIsTerminal_IsFalseForAFileOrAClosedOne: launchd gives the daemon a file,
+// and a Windows build with no console nothing at all.
+func TestIsTerminal_IsFalseForAFileOrAClosedOne(t *testing.T) {
+	t.Parallel()
+
+	file, createError := os.Create(filepath.Join(t.TempDir(), launchdLogName))
+	if createError != nil {
+		t.Fatal(createError)
+	}
+
+	if isTerminal(file) {
+		t.Error("want a file not taken for a terminal")
+	}
+
+	closeError := file.Close()
+	if closeError != nil {
+		t.Fatal(closeError)
+	}
+
+	if isTerminal(file) {
+		t.Error("want a closed file not taken for a terminal")
+	}
+}
+
+// TestTidyCrashLog_EmptiesALargeOneAndKeepsItPrivate: what launchd keeps of
+// standard error is for a crash alone. One over the limit is emptied as the
+// daemon starts, a small one is kept, and either becomes the person's alone.
+func TestTidyCrashLog_EmptiesALargeOneAndKeepsItPrivate(t *testing.T) {
+	t.Parallel()
+
+	// What a private file's mode reads as differs by system.
+	privatePath := filepath.Join(t.TempDir(), "private")
+
+	privateError := os.WriteFile(privatePath, nil, 0o600)
+	if privateError != nil {
+		t.Fatal(privateError)
+	}
+
+	private, privateError := os.Stat(privatePath)
+	if privateError != nil {
+		t.Fatal(privateError)
+	}
+
+	for size, wantSize := range map[int]int64{logFileBytes: logFileBytes, logFileBytes + 1: 0} {
+		path := filepath.Join(t.TempDir(), launchdLogName)
+
+		writeError := os.WriteFile(path, make([]byte, size), 0o644) //nolint:gosec // as launchd makes it
+		if writeError != nil {
+			t.Fatal(writeError)
+		}
+
+		tidyError := tidyCrashLog(path)
+		found, statError := os.Stat(path)
+
+		if tidyError != nil || statError != nil || found.Size() != wantSize {
+			t.Errorf("%d bytes: want %d left, got %v (%v, %v)", size, wantSize, found, tidyError, statError)
+
+			continue
+		}
+
+		if found.Mode() != private.Mode() {
+			t.Errorf("want it private, %v, got %v", private.Mode(), found.Mode())
+		}
+	}
+
+	missingError := tidyCrashLog(filepath.Join(t.TempDir(), launchdLogName))
+	if missingError != nil {
+		t.Errorf("none there: want nothing done, got %v", missingError)
 	}
 }

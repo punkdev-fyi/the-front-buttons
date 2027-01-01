@@ -1,7 +1,7 @@
 // Package windowcycle holds the author's JetBrains window keys (evaluation,
 // deck testing): jetbrains_next_window and jetbrains_previous_window bring
 // forward the next or previous window across every JetBrains IDE running,
-// GoLand, PyCharm and Rider among them, in a stable order, wrapping round. The
+// GoLand, PyCharm, Rider and Android Studio among them, in a stable order, wrapping round. The
 // IDEs' own next window shortcut only moves within one IDE.
 package windowcycle
 
@@ -23,9 +23,16 @@ const (
 // is not an IDE.
 const toolboxIdentifier = "com.jetbrains.toolbox"
 
-// jetbrainsIDEs is every JetBrains application but Toolbox.
+// androidStudioIdentifier is Android Studio, a JetBrains IDE that Google
+// releases under its own identifier.
+const androidStudioIdentifier = "com.google.android.studio"
+
+// jetbrainsIDEs is every JetBrains application but Toolbox, and Android
+// Studio.
 func jetbrainsIDEs() platform.WindowGroup {
-	return platform.WindowGroup{Prefix: "com.jetbrains.", Excluded: []string{toolboxIdentifier}}
+	return platform.WindowGroup{
+		Prefix: "com.jetbrains.", Excluded: []string{toolboxIdentifier}, Included: []string{androidStudioIdentifier},
+	}
 }
 
 // Parameters is both kinds' one declaration of their parameters: only their

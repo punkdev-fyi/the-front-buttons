@@ -30,8 +30,8 @@ type WindowSnapshot interface {
 }
 
 // WindowLister snapshots the standard windows of every running application
-// whose identifier starts with a prefix.
-type WindowLister func(listContext context.Context, prefix string) (WindowSnapshot, error)
+// in a group.
+type WindowLister func(listContext context.Context, group platform.WindowGroup) (WindowSnapshot, error)
 
 // WindowCycler moves between a group's windows: it reads them, puts them in
 // order of their application then their title, so the order holds however
@@ -124,7 +124,7 @@ func (cycler WindowCycler) CycleWindows(cycleContext context.Context, group plat
 // cycleOnce reads the group's windows and raises the one steps away from the
 // one in front.
 func (cycler WindowCycler) cycleOnce(cycleContext context.Context, group platform.WindowGroup, step int) error {
-	snapshot, listError := cycler.list(cycleContext, group.Prefix)
+	snapshot, listError := cycler.list(cycleContext, group)
 	if listError != nil {
 		return fmt.Errorf("reading windows: %w", listError)
 	}
@@ -132,7 +132,7 @@ func (cycler WindowCycler) cycleOnce(cycleContext context.Context, group platfor
 	defer snapshot.Release()
 
 	windows := slices.DeleteFunc(slices.Clone(snapshot.Windows()), func(window AppWindow) bool {
-		return slices.Contains(group.Excluded, window.Identifier)
+		return !group.Holds(window.Identifier)
 	})
 	if len(windows) == 0 {
 		return platform.ErrNoWindow

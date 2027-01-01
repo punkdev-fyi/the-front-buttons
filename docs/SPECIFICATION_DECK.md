@@ -17,7 +17,8 @@ Every row of a table that follows a **MUST** is normative.
 - **MUST** treat an unplugged deck as normal. What was held or open on it, such as
   a hold in progress or the dashboard, is forgotten.
 - **MUST** log a deck held by another program as busy, and keep trying.
-- **MUST** try a failing write three times before the deck counts as gone.
+- **MUST** try any failing write three times, an image, the brightness or a reset
+  alike, before the deck counts as gone.
 - **MUST NOT** let a read in progress delay a write.
 - **MUST** blank the deck on a clean stop.
 
@@ -34,7 +35,9 @@ Every row of a table that follows a **MUST** is normative.
   white, whichever contrasts better with it.
 - **MUST** remember the name of the regular page last shown across restarts, and
   open on it. If no page, or more than one, has that name, open on the first.
-- **MUST** stay on the page being shown, by name, when the configuration reloads.
+- **MUST** stay on the page or app screen being shown, by name, when the
+  configuration reloads. If it has gone, or its name is no longer the only one,
+  stay at the same place in the order, or the first if there is no such place.
 
 ## 3. App screens
 
@@ -66,8 +69,13 @@ An app screen is a page of one application's keys: a page that names an
 |---|---|
 | First | The marker that was held, which goes back; six keys of local time, HHMMSS, a figure to a key; the world icon |
 | Second | The regular pages, each by number and name, with the page it was opened from marked |
-| Third | The app screens, each by its application's icon and name |
-| Fourth | Paging keys in the bottom corners, only when there are more app screens than a row holds, moving the third row a row's worth at a time |
+| Third | The app screens, each by its application's icon and name, marked the same way |
+| Fourth | Paging keys in the bottom corners, only when there are more regular pages or app screens than a row holds |
+
+- **MUST** move the second and third rows together, a row's worth at a time, when a
+  paging key is pressed, wrapping at both ends. A row that fits stays as it is, and
+  one with fewer rows' worth than the other starts again from its first.
+- **MUST** open with the page or app screen it was opened from in view.
 
 - **MUST** show a page or app screen when its key is pressed.
 - **MUST** switch to the world clocks when the world icon is pressed, and back again
@@ -94,8 +102,9 @@ An app screen is a page of one application's keys: a page that names an
 
 - **MUST** act when a key goes down, except a key that does something different when
   held, which waits to see whether it is held.
-- **MUST** draw a key pressed, dimmed and a little smaller, until it is let go,
-  whatever it does.
+- **MUST** draw a key of a page or app screen pressed, dimmed and a little smaller,
+  until it is let go, whatever it does. The dashboard's keys, and the press that
+  turns the keys back on after `deck_off`, are not drawn pressed.
 - **MUST** show a pink bar filling along the bottom of a key held towards its app
   screen or dashboard, starting after 150 milliseconds so a tap never flashes one.
 - **MUST** give up on a press that takes longer than 30 seconds.
@@ -148,6 +157,9 @@ Used by triple press to close and by the voting key.
 
 - **MUST** draw the badge on an application's Dock icon at the top right of a key with
   `show_notifications` ticked: a red pill with the count, or a red dot for a
-  badge with no count.
+  badge with no count. A longer badge is cut to its first eight characters.
 - **MUST** read the Dock every two seconds while a key shows a badge, and **MUST NOT**
   read it otherwise. Badges are not available on Windows.
+- **MUST** ask for Accessibility when a key shows a badge and macOS has not allowed
+  it, and show `permission` on every such key until it is granted. The key still
+  opens its application.

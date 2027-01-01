@@ -396,7 +396,7 @@ func (pages *pageHandlers) pageViewFor(
 		AppGroups:   pages.appGroupViews(page),
 
 		Selecting: false, SelectTargets: nil, ReorderPlaces: reorderPlaces(configuration.Pages, pageIndex),
-		FixedGroups: fixedGroupViews(), DrawerChars: 0, CanUndo: false, CanRedo: false, Find: "", FindResults: nil,
+		FixedGroups: pages.fixedGroupViews(), DrawerChars: 0, CanUndo: false, CanRedo: false, Find: "", FindResults: nil,
 		NavigationOpen: false, NavigationColour: "", NavigationColoured: false,
 	}
 
@@ -645,6 +645,8 @@ type keyView struct {
 	// NotHere says, above the fields, that the key's kind does not run on
 	// this machine, and why; empty where it runs.
 	NotHere string
+	// Groups are the groups an empty tile can take, from it as their top left.
+	Groups []groupOption
 }
 
 func (pages *pageHandlers) showKey(writer http.ResponseWriter, request *http.Request) {
@@ -791,6 +793,7 @@ func (pages *pageHandlers) renderKey(
 		ScreenHref:    context.screen.href,
 		ScreenName:    context.screen.name,
 		NotHere:       pages.notHereNote(context.resolved.kindName),
+		Groups:        pages.groupOptions(context),
 	})
 }
 

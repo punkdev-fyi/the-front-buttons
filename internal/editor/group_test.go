@@ -1,10 +1,13 @@
 package editor_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,7 +23,12 @@ const (
 	channelField   = "discord.field.channel_id"
 	orderField     = "order"
 	sizeField      = "size"
+	twoHigh        = "1x2"
 	threeHigh      = "1x3"
+	twoWide        = "2x1"
+	twoSquare      = "2x2"
+	fourWide       = "4x1"
+	golandRunGroup = "jetbrains.run"
 )
 
 // groupForm is a three key group dropped at row 2, column 3 of the first page,
@@ -210,7 +218,7 @@ func withValues(form url.Values, pairs ...string) url.Values {
 // spotifySquare is a 2x2 dropped at row 2, column 2 of the first page.
 func spotifySquare(row string, column string, order ...string) url.Values {
 	return url.Values{
-		pageField: {"0"}, rowField: {row}, columnField: {column}, sizeField: {"2x2"}, orderField: order,
+		pageField: {"0"}, rowField: {row}, columnField: {column}, sizeField: {twoSquare}, orderField: order,
 	}
 }
 
@@ -270,7 +278,7 @@ func TestEditor_SpotifyRowFillsFourAcross(t *testing.T) {
 	}
 
 	row := spotifySquare("1", "2", "album", "play", "previous", "next")
-	row.Set(sizeField, "4x1")
+	row.Set(sizeField, fourWide)
 
 	response := harness.post(t, groupPath, row)
 	if response.Code != http.StatusSeeOther {
@@ -286,7 +294,7 @@ func TestEditor_SpotifyRowFillsFourAcross(t *testing.T) {
 	}
 
 	offEdge := spotifySquare("2", "5", "album", "play", "previous", "next")
-	offEdge.Set(sizeField, "4x1")
+	offEdge.Set(sizeField, fourWide)
 
 	if got := harness.post(t, groupPath, offEdge); got.Code != http.StatusUnprocessableEntity {
 		t.Errorf("want a row running off the right edge refused, got %d", got.Code)
@@ -306,7 +314,7 @@ func TestEditor_JetBrainsPairSitsSideBySide(t *testing.T) {
 	}
 
 	pair := spotifySquare("1", "4", "previous_window", "next_window")
-	pair.Set(sizeField, "2x1")
+	pair.Set(sizeField, twoWide)
 
 	response := harness.post(t, groupPath, pair)
 	if response.Code != http.StatusSeeOther {
@@ -319,5 +327,63 @@ func TestEditor_JetBrainsPairSitsSideBySide(t *testing.T) {
 		if key, found := keyAtPosition(page, layout.Position{Row: 1, Column: column}); !found || key.Kind != wantKind {
 			t.Errorf("column %d: want %s, got %+v", column+1, wantKind, key)
 		}
+	}
+}
+
+// groupsOffered are the groups a tile's form offers to place from that tile.
+func groupsOffered(t *testing.T, harness *editorHarness, page string, row int, column int) []string {
+	t.Helper()
+
+	body := harness.get(t, fmt.Sprintf("/key?page=%s&row=%d&column=%d", page, row, column)).Body.String()
+
+	form := regexp.MustCompile(`(?s)<form method="get" action="/group".*?</form>`).FindString(body)
+	if form == "" {
+		return nil
+	}
+
+	for name, value := range map[string]string{"page": page, "row": strconv.Itoa(row), "column": strconv.Itoa(column)} {
+		if hidden := fmt.Sprintf(`<input type="hidden" name="%s" value="%s">`, name, value); !strings.Contains(form, hidden) {
+			t.Errorf("row %d, column %d: want the group placed from the tile itself, with %s", row, column, hidden)
+		}
+	}
+
+	var offered []string
+	for _, option := range regexp.MustCompile(`<option value="([^"]+)">`).FindAllStringSubmatch(form, -1) {
+		offered = append(offered, option[1])
+	}
+
+	return offered
+}
+
+// TestEditor_AnEmptyTileOffersTheGroupsThatFit: a group can be placed without
+// dragging: an empty tile's form offers each group that fits from that tile,
+// an application's own on its screen first, and a tile with a key, or with no
+// room, offers none.
+func TestEditor_AnEmptyTileOffersTheGroupsThatFit(t *testing.T) {
+	t.Parallel()
+
+	harness := newHarness(t, nil)
+
+	for _, tile := range []struct {
+		row    int
+		column int
+		want   []string
+	}{
+		{1, 2, []string{twoHigh, threeHigh, twoWide, twoSquare, fourWide}},
+		{2, 2, []string{twoHigh, twoWide, twoSquare, fourWide}},
+		{3, 5, []string{twoWide}},
+		{3, 6, nil},
+		{0, 0, nil},
+	} {
+		if offered := groupsOffered(t, harness, "0", tile.row, tile.column); !slices.Equal(offered, tile.want) {
+			t.Errorf("row %d, column %d: want %v offered, got %v", tile.row, tile.column, tile.want, offered)
+		}
+	}
+
+	screens := newAppScreenHarness(t)
+	want := []string{golandRunGroup, "jetbrains.stepping", twoHigh, threeHigh, twoWide, twoSquare, fourWide}
+
+	if offered := groupsOffered(t, screens, golandScreenIndex, 1, 2); !slices.Equal(offered, want) {
+		t.Errorf("GoLand's screen: want its own groups first, %v, got %v", want, offered)
 	}
 }

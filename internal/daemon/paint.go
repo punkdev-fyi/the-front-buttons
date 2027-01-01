@@ -166,7 +166,7 @@ func (state *loopState) appearanceFor(runContext context.Context, configured con
 	}
 
 	state.drawLive(configured, &appearance)
-	appearance.Badge = state.badgeFor(configured)
+	state.drawBadge(configured, &appearance)
 
 	if counter, counts := configured.instance.(brick.PressCounter); counts {
 		appearance.Presses, _ = counter.PressCount(time.Now())
@@ -231,6 +231,7 @@ func (state *loopState) iconFile(fileName string) image.Image {
 	if loadError != nil {
 		icon = nil
 
+		state.options.Counters.Increment("render_failures.icon_file")
 		state.options.Logger.Warn("icon file not loaded",
 			slog.String("file", fileName), slog.String("error", loadError.Error()))
 	}
@@ -258,6 +259,7 @@ func (state *loopState) appIcon(runContext context.Context, identifier string) i
 	if readError != nil {
 		icon = nil
 
+		state.options.Counters.Increment("render_failures.application_icon")
 		state.options.Logger.WarnContext(runContext, "application icon not loaded",
 			slog.String("application", identifier), slog.String("error", readError.Error()))
 	}

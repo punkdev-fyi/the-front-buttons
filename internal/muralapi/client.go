@@ -33,9 +33,15 @@ const (
 	keysScope         = "murals:read murals:write"
 )
 
-// maximumResponseBytes bounds an answer before it is parsed; a token answer
-// is a few kilobytes.
-const maximumResponseBytes = 1 << 16
+// The bounds on an answer before it is parsed. A token answer is a few
+// kilobytes; a board's widgets come 99 to a page with every word on them.
+const (
+	maximumTokenBytes = 1 << 16
+	maximumBoardBytes = 1 << 22
+)
+
+// errTooLarge reports an answer past its bound, which is never read cut short.
+var errTooLarge = errors.New("the answer is too large")
 
 // expiryMargin is how long before an access token runs out it is replaced,
 // so one never runs out on its way to Mural.
@@ -66,12 +72,17 @@ func NewClient(httpClient *http.Client, credentials platform.CredentialStore) *C
 }
 
 // NewClientAt returns a client for Mural at a base address, reading the time
-// from now.
+// from now. It follows no redirect, which would send the sign in's secrets or
+// the access token wherever it pointed: one is an answer like any other, and
+// refused.
 func NewClientAt(
 	httpClient *http.Client, credentials platform.CredentialStore, baseURL string, now func() time.Time,
 ) *Client {
+	unfollowing := *httpClient
+	unfollowing.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 	return &Client{
-		httpClient: httpClient, credentials: credentials, baseURL: strings.TrimSuffix(baseURL, "/"), now: now,
+		httpClient: &unfollowing, credentials: credentials, baseURL: strings.TrimSuffix(baseURL, "/"), now: now,
 		mutex: sync.Mutex{}, accessToken: "", expires: time.Time{},
 	}
 }
@@ -193,9 +204,9 @@ func (client *Client) requestTokens(
 
 	defer func() { _ = response.Body.Close() }()
 
-	body, readError := io.ReadAll(io.LimitReader(response.Body, maximumResponseBytes))
+	body, readError := readAnswer(response.Body, maximumTokenBytes)
 	if readError != nil {
-		return tokenAnswer{}, fmt.Errorf("%w: reading the answer", murals.ErrUnreachable)
+		return tokenAnswer{}, readError
 	}
 
 	if response.StatusCode != http.StatusOK {
@@ -210,6 +221,21 @@ func (client *Client) requestTokens(
 	}
 
 	return tokens, nil
+}
+
+// readAnswer reads an answer of up to a number of bytes, and refuses a longer
+// one whole.
+func readAnswer(body io.Reader, maximumBytes int64) ([]byte, error) {
+	answer, readError := io.ReadAll(io.LimitReader(body, maximumBytes+1))
+	if readError != nil {
+		return nil, fmt.Errorf("%w: reading the answer", murals.ErrUnreachable)
+	}
+
+	if int64(len(answer)) > maximumBytes {
+		return nil, fmt.Errorf("%w: %w", murals.ErrUnreachable, errTooLarge)
+	}
+
+	return answer, nil
 }
 
 // refusal names a refused grant by its OAuth error code, or its status when

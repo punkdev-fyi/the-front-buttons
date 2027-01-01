@@ -166,6 +166,10 @@ func TestDaemon_LogsAMissingApplicationIcon_OncePerConfiguration(t *testing.T) {
 			t.Fatalf("want it logged again after a reload, got %d:\n%s", logged, running.logs.String())
 		}
 
+		if counted := running.counters.Snapshot()["render_failures.application_icon"]; counted != 2 {
+			t.Fatalf("want each failure counted, got %d", counted)
+		}
+
 		running.stop(t)
 	})
 }

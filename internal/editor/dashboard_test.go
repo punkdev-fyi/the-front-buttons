@@ -1,6 +1,7 @@
 package editor_test
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
@@ -299,4 +300,47 @@ func TestEditor_DashboardPreviewDrawsItsClocksAtTheMomentAsked(t *testing.T) {
 		!strings.Contains(script, "/dashboard/showing") {
 		t.Error("want the script to draw the clocks again and follow the deck's page")
 	}
+}
+
+// TestEditor_DashboardPreviewOpensWithItsPageInView: opened from the tenth
+// page, past what a row holds, the preview shows the ninth and tenth and the
+// paging keys, as the deck does.
+func TestEditor_DashboardPreviewOpensWithItsPageInView(t *testing.T) {
+	t.Parallel()
+
+	var pages strings.Builder
+
+	for number := range 9 {
+		fmt.Fprintf(&pages, "  - name: Page %d\n    keys: []\n", number+1)
+	}
+
+	harness := newDashboardHarness(t, "schema_version: 1\npages:\n"+pages.String()+`  - name: Page 10
+    keys:
+      - row: 0
+        column: 0
+        kind: page_marker
+`)
+	renderer := previewRenderer(t)
+
+	requireSamePicture(t, "the row's first key", dashboardKey(t, harness, "pages", 8),
+		renderer.Render(render.Appearance{Label: "Page 9", Icon: "number-9"}))
+
+	blank := renderer.RenderBlank()
+	if bytes.Equal(pixels(dashboardKey(t, harness, "pages", 24)), pixels(blank)) {
+		t.Error("want a paging key in the bottom left corner")
+	}
+}
+
+// pixels is a picture's colours, for comparing two whole.
+func pixels(picture image.Image) []byte {
+	var colours []byte
+
+	for y := picture.Bounds().Min.Y; y < picture.Bounds().Max.Y; y++ {
+		for x := picture.Bounds().Min.X; x < picture.Bounds().Max.X; x++ {
+			colour, _ := color.RGBAModel.Convert(picture.At(x, y)).(color.RGBA)
+			colours = append(colours, colour.R, colour.G, colour.B, colour.A)
+		}
+	}
+
+	return colours
 }

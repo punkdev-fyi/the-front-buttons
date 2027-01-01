@@ -3,7 +3,8 @@
 <p><a href="/page?page={{.PageIndex}}">Back to the page</a></p>
 <div id="key-editor">
 {{if .Errors}}<div class="errors" role="alert"><ul>{{range .Errors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
-<form method="post" action="/group" class="group-form">
+{{if .NotHere}}<p class="not-here" role="note">{{.NotHere}}</p>
+{{end}}<form method="post" action="/group" class="group-form">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="page" value="{{.PageIndex}}">
 <input type="hidden" name="row" value="{{.Row}}">

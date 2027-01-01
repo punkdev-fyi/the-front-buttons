@@ -142,6 +142,10 @@ type taskDefinition struct {
 		DisallowStartIfOnBatteries string `xml:"DisallowStartIfOnBatteries"`
 		StopIfGoingOnBatteries     string `xml:"StopIfGoingOnBatteries"`
 		ExecutionTimeLimit         string `xml:"ExecutionTimeLimit"`
+		RestartOnFailure           struct {
+			Interval string `xml:"Interval"`
+			Count    string `xml:"Count"`
+		} `xml:"RestartOnFailure"`
 	} `xml:"Settings"`
 	Actions struct {
 		Context string `xml:"Context,attr"`
@@ -172,6 +176,8 @@ func TestScheduledTaskXML_StartsTheDaemonAtThisUsersLogon_WithoutElevation(t *te
 		"runs on battery":    {decoded.Settings.DisallowStartIfOnBatteries, "false"},
 		"keeps on battery":   {decoded.Settings.StopIfGoingOnBatteries, "false"},
 		"no time limit":      {decoded.Settings.ExecutionTimeLimit, "PT0S"},
+		"restarts each":      {decoded.Settings.RestartOnFailure.Interval, "PT1M"},
+		"restarts up to":     {decoded.Settings.RestartOnFailure.Count, "10"},
 		"action context":     {decoded.Actions.Context, decoded.Principal.ID},
 		"command, unescaped": {decoded.Actions.Command, `C:\Users\a&b\the-front-buttons.exe`},
 	}

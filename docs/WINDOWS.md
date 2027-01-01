@@ -97,6 +97,10 @@ The `| Out-Null` makes PowerShell wait for the windowless binary. Then rebuild
 Start-ScheduledTask -TaskName "The Front Buttons"
 ```
 
+If the daemon fails, the task is set to start it again each minute, up to ten
+times. A task registered by an earlier build is not; install again to replace
+it. This has not been checked on a Windows machine yet.
+
 ## 6. Uninstall
 
 ```powershell

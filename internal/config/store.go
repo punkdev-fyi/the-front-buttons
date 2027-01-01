@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/TheScottBot/the-front-buttons/internal/diagnostics"
 )
 
 // ReloadResult is what one reload of the configuration file did.
@@ -190,12 +192,13 @@ func (store *Store) Save(configuration Configuration) error {
 // subscribing to filesystem events: polling needs no dependency, behaves the same
 // on both operating systems, and copes with editors that replace a file rather
 // than write to it. Each change of result is logged once, by reason category and
-// path, never with a value (datum 0.15).
+// path, never with a value (datum 0.15), and counted by its result.
 func (store *Store) Watch(
 	watchContext context.Context,
 	interval time.Duration,
 	onAccepted func(configuration Configuration),
 	logger *slog.Logger,
+	counters *diagnostics.Counters,
 ) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -205,6 +208,12 @@ func (store *Store) Watch(
 	for {
 		outcome := store.Reload()
 		store.report(watchContext, outcome, previousResult, onAccepted, logger)
+
+		// A file that stays unreadable is one failure, not one each poll.
+		if outcome.Result != ReloadUnchanged &&
+			(outcome.Result != ReloadUnreadable || previousResult != ReloadUnreadable) {
+			counters.Increment("configuration_reloads." + string(outcome.Result))
+		}
 
 		if outcome.Result != ReloadUnchanged {
 			previousResult = outcome.Result

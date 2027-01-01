@@ -19,10 +19,13 @@ func NewApplicationIcons() platform.ApplicationIcons { return newPureApplication
 //nolint:ireturn // the adapter behind the port is unexported
 func NewApplicationActivator() platform.ApplicationActivator { return newPureApplicationActivator() }
 
-// NewApplicationBadges returns this machine's ApplicationBadges.
+// NewApplicationBadges returns this machine's ApplicationBadges. Refused for
+// want of Accessibility, it calls ask, the key presser's RequestAccessibility.
 //
 //nolint:ireturn // the adapter behind the port is unexported
-func NewApplicationBadges() platform.ApplicationBadges { return newPureApplicationBadges() }
+func NewApplicationBadges(ask func()) platform.ApplicationBadges {
+	return newPureApplicationBadges(ask)
+}
 
 // NewWindowCycler returns this machine's WindowCycler. A refusal calls ask, the
 // key presser's RequestAccessibility, so both share one prompt and one restart.

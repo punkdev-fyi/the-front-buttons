@@ -43,6 +43,26 @@ software does. How to use each part is in [EDITOR.md](EDITOR.md).
   held, swap it with a key it is dropped on, and remove it in the bin.
 - **MUST** select several keys to copy, move, remove or colour together. If any one of them
   cannot land, nothing changes and every tile in the way is named.
+- **MUST** offer these groups, each placing several ordinary keys at once from one form,
+  whose parts can be put in any order. Sizes are wide by high:
+
+| Offered | Size | Places |
+|---|---|---|
+| Everywhere | 1x2 | D&D Beyond sheet and Roll20 |
+| Everywhere | 1x3 | D&D Beyond sheet, Roll20 and Discord |
+| Everywhere | 2x1 | JetBrains previous and next window |
+| Everywhere | 2x2 and 4x1 | Spotify's album, play or pause, previous and next |
+| A JetBrains IDE's screen | 2x2 and 4x1 | Running, and stepping through code |
+| GitKraken's screen | 2x1 and 4x1 | Its tabs, and its terminal |
+| Claude's screen | 2x1 | Its sessions |
+| ChatGPT's screen | 2x1 and 3x1 | Its chats, and its modes |
+| VS Code's screen | 2x1 and 4x1 | Its chat, and its suggestions |
+
+- **MUST** place a group whole or not at all, saying which tile is in the way.
+- **MUST** place a group by dragging it from the drawer, or from the keyboard: an empty
+  tile's form offers every group that fits from that tile.
+- **MUST** mark a group with a key that does not work on the machine the editor runs on,
+  as a kind is marked.
 - **MUST** undo and redo the last 20 changes, and refuse either when the file has since
   been changed by hand.
 - **MUST** list the bundled icons with a search, drawn as they look on a key, and the
@@ -56,6 +76,7 @@ With Render like deck on:
   deck is not showing.
 - **MUST** light a key on the grid while it is held on the deck, and clear it when it is let
   go. Held for two seconds, it blinks for one more, then stops.
+- **MUST** let at most four pages follow the deck at once, and refuse a fifth.
 
 With it off:
 

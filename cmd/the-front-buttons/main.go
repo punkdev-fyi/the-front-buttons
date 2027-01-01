@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -80,6 +81,7 @@ const (
 	logFilesKept              = 3
 	launchdLogName            = "launchd.log"
 	stateDirectoryPermissions = 0o700
+	crashLogPermissions       = 0o600
 )
 
 // developmentVersion is reported when the binary was not built from a tagged
@@ -231,8 +233,8 @@ func requestStop() int {
 	}
 }
 
-// openLog sends the log to standard error and to the rotating file in the state
-// folder. If the file cannot be opened the daemon still runs, logging to
+// openLog sends the log to the rotating file in the state folder, and to
+// standard error as well when run from a terminal. If the file cannot be opened the daemon still runs, logging to
 // standard error, and says so, so the missing file is a fact in the log rather
 // than a mystery (datum 0.15).
 func openLog() (string, *diagnostics.RotatingFile, *slog.Logger) {
@@ -255,15 +257,66 @@ func openLog() (string, *diagnostics.RotatingFile, *slog.Logger) {
 		return stateDirectory, nil, logger
 	}
 
-	return stateDirectory, logFile, slog.New(slog.NewJSONHandler(logDestination(logFile, os.Stderr), nil))
+	logger := slog.New(slog.NewJSONHandler(logDestination(logFile, os.Stderr, isTerminal(os.Stderr)), nil))
+
+	tidyError := tidyCrashLog(filepath.Join(stateDirectory, launchdLogName))
+	if tidyError != nil {
+		logger.Warn("crash log not tidied", slog.String("error", tidyError.Error()))
+	}
+
+	return stateDirectory, logFile, logger
 }
 
-// logDestination writes the log to the file, and to standard error if it can.
+// logDestination writes the log to the file, and to standard error if it can
+// when the daemon was run from a terminal. The login agent sends standard error
+// to a file of its own, which would otherwise fill with a second copy.
 // A Windows build with no console, started by its logon task, has no standard
 // error, and io.MultiWriter stops at the first writer that fails, so without
 // bestEffort the log file was never written at all.
-func logDestination(file io.Writer, standardError io.Writer) io.Writer {
+func logDestination(file io.Writer, standardError io.Writer, fromTerminal bool) io.Writer {
+	if !fromTerminal {
+		return file
+	}
+
 	return io.MultiWriter(file, bestEffort{standardError})
+}
+
+// isTerminal reports whether a standard stream is a terminal, not a file, a
+// pipe or, as in a Windows build with no console, nothing.
+func isTerminal(stream *os.File) bool {
+	information, statError := stream.Stat()
+
+	return statError == nil && information.Mode()&os.ModeCharDevice != 0
+}
+
+// tidyCrashLog keeps the file launchd sends standard error to, which launchd
+// makes readable by everyone and never empties, private and small: one over
+// the log file's own limit is emptied. Windows has none.
+func tidyCrashLog(path string) error {
+	information, statError := os.Stat(path)
+	if errors.Is(statError, fs.ErrNotExist) {
+		return nil
+	}
+
+	if statError != nil {
+		return fmt.Errorf("finding the crash log: %w", statError)
+	}
+
+	modeError := os.Chmod(path, crashLogPermissions)
+	if modeError != nil {
+		return fmt.Errorf("making the crash log private: %w", modeError)
+	}
+
+	if information.Size() <= logFileBytes {
+		return nil
+	}
+
+	emptyError := os.Truncate(path, 0)
+	if emptyError != nil {
+		return fmt.Errorf("emptying the crash log: %w", emptyError)
+	}
+
+	return nil
 }
 
 // bestEffort is a writer whose failures are ignored.
@@ -482,10 +535,11 @@ func start(
 
 	configurations := make(chan config.Configuration, 1)
 
-	go store.Watch(runContext, configurationPollInterval,
-		func(accepted config.Configuration) { offerLatest(configurations, accepted) }, logger)
-
 	counters := diagnostics.NewCounters()
+
+	go store.Watch(runContext, configurationPollInterval,
+		func(accepted config.Configuration) { offerLatest(configurations, accepted) }, logger, counters)
+
 	credentials := systemadapter.NewKeyringCredentialStore()
 	built.mural = muralapi.NewClient(newAPIHTTPClient(), credentials)
 
@@ -532,6 +586,16 @@ func logStarting(runContext context.Context, logger *slog.Logger, parts catalogu
 		slog.String("config", configPath),
 		slog.Any("kinds", parts.registry.KindNames()),
 		slog.Any("presets", parts.presetTable.Names()))
+}
+
+// announceEditor logs the editor's address, and prints it for a person at a
+// terminal.
+func announceEditor(runContext context.Context, logger *slog.Logger, editorURL string) {
+	logger.InfoContext(runContext, "editor", slog.String("url", editorURL))
+
+	if isTerminal(os.Stdout) {
+		printOut("Editor: " + editorURL + "\n")
+	}
 }
 
 // errRestartForPermission asks run to exit so the daemon restarts with a
@@ -626,8 +690,7 @@ func startEditor(
 		}
 	}()
 
-	logger.InfoContext(runContext, "editor", slog.String("url", editorURL))
-	fmt.Fprintf(os.Stdout, "Editor: %s\n", editorURL) //nolint:errcheck // a closed standard output only loses the hint
+	announceEditor(runContext, logger, editorURL)
 
 	stop := func() {
 		shutdownContext, cancel := context.WithTimeout(context.WithoutCancel(runContext), editorShutdownTimeout)
@@ -708,7 +771,7 @@ func daemonOptions(
 		CredentialStore: credentials,
 		IconFiles:       built.iconFiles,
 		Activator:       systemadapter.NewApplicationActivator(),
-		Badges:          systemadapter.NewApplicationBadges(),
+		Badges:          systemadapter.NewApplicationBadges(keyPresser.RequestAccessibility),
 		AppIcons:        built.appIcons,
 		Mirror:          built.mirror,
 		PageMemory:      pageMemory,

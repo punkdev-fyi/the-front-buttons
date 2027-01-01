@@ -62,7 +62,7 @@ func processTrusted(t *testing.T) bool {
 func TestPureBadges_ReadsTheDock_AsMacOSAllows(t *testing.T) {
 	t.Parallel()
 
-	reader := newPureApplicationBadges()
+	reader := newPureApplicationBadges(func() {})
 	reader.trusted = func() bool { return true }
 
 	want := ""
@@ -100,16 +100,21 @@ func TestPureBadges_PassesApplesAttributeNames(t *testing.T) {
 	})
 }
 
-func TestPureBadges_AsksNothing_WhenNotTrusted_OrNotBound(t *testing.T) {
+func TestPureBadges_ReadsNothing_WhenNotTrusted_OrNotBound(t *testing.T) {
 	t.Parallel()
 
-	reader := newPureApplicationBadges()
+	asked := 0
+	reader := newPureApplicationBadges(func() { asked++ })
 	reader.trusted = func() bool { return false }
 	reader.accessibility = refusingAccessibility(t)
 
 	_, refused := reader.Badges(t.Context())
 	if !errors.Is(refused, platform.ErrBadgesNotPermitted) {
 		t.Errorf("untrusted: want ErrBadgesNotPermitted, got %v", refused)
+	}
+
+	if asked != 1 {
+		t.Errorf("untrusted: want Accessibility asked for, got %d asks", asked)
 	}
 
 	reader.trusted = func() bool { return true }
@@ -267,7 +272,7 @@ func (tree *dockTree) balanced() {
 }
 
 func (tree *dockTree) reader() pureApplicationBadges {
-	reader := newPureApplicationBadges()
+	reader := newPureApplicationBadges(func() {})
 	reader.trusted = func() bool { return true }
 	reader.accessibility = tree.calls()
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/TheScottBot/the-front-buttons/internal/config"
+	"github.com/TheScottBot/the-front-buttons/internal/diagnostics"
 	"github.com/TheScottBot/the-front-buttons/internal/layout"
 	"github.com/TheScottBot/the-front-buttons/internal/testsupport"
 )
@@ -214,10 +215,11 @@ func TestStore_Watch_DeliversEachAcceptedChange_AndStopsWhenCancelled(t *testing
 		recorder := &acceptedRecorder{mutex: sync.Mutex{}, accepted: nil}
 		watchContext, cancelWatch := context.WithCancel(t.Context())
 
+		counters := diagnostics.NewCounters()
 		watchDone := make(chan struct{})
 
 		go func() {
-			store.Watch(watchContext, time.Second, recorder.record, logger)
+			store.Watch(watchContext, time.Second, recorder.record, logger, counters)
 			close(watchDone)
 		}()
 
@@ -246,6 +248,11 @@ func TestStore_Watch_DeliversEachAcceptedChange_AndStopsWhenCancelled(t *testing
 		if !strings.Contains(logBuffer.String(), `"result":"rejected"`) {
 			t.Fatalf("want the rejection logged, got:\n%s", logBuffer.String())
 		}
+
+		counted := counters.Snapshot()
+		if counted["configuration_reloads.accepted"] != 2 || counted["configuration_reloads.rejected"] != 1 {
+			t.Fatalf("want two reloads counted accepted and one rejected, got %v", counted)
+		}
 	})
 }
 
@@ -263,7 +270,8 @@ func TestStore_Watch_ReloadsASaveAtOnce(t *testing.T) {
 		watchDone := make(chan struct{})
 
 		go func() {
-			store.Watch(watchContext, time.Hour, recorder.record, slog.New(slog.DiscardHandler))
+			store.Watch(watchContext, time.Hour, recorder.record, slog.New(slog.DiscardHandler),
+				diagnostics.NewCounters())
 			close(watchDone)
 		}()
 
@@ -303,7 +311,8 @@ func TestStore_Watch_LogsReasonsButNeverValues(t *testing.T) {
 		watchDone := make(chan struct{})
 
 		go func() {
-			store.Watch(watchContext, time.Second, func(config.Configuration) {}, logger)
+			store.Watch(watchContext, time.Second, func(config.Configuration) {}, logger,
+				diagnostics.NewCounters())
 			close(watchDone)
 		}()
 

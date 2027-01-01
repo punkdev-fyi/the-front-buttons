@@ -88,8 +88,9 @@ Three macOS shortcuts have not been confirmed in an IDE: `jetbrains_rerun`,
 
 `jetbrains_next_window` and `jetbrains_previous_window` may be on any page.
 
-- **MUST** bring forward the next or previous window across every running JetBrains IDE but
-  Toolbox, in a stable order, wrapping round.
+- **MUST** bring forward the next or previous window across every running IDE listed above,
+  Android Studio included, and any other JetBrains application but Toolbox, in a
+  stable order, wrapping round.
 - **MUST** add up presses made while a change is under way, so a quick burst moves that
   many windows.
 - **MUST** show `no_window` when none is open, and `unavailable` on Windows, where these two

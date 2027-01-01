@@ -205,8 +205,10 @@ func (pages *pageHandlers) dashboardScene(
 
 	scene := dashboard.Scene{
 		Grid: pages.options.Grid, View: view, FromPage: fromPage, Regular: regular, ScreenPages: screens,
-		ScreenOffset: 0, Zones: dashboard.LoadZones(configuration.WorldClocksOrDefault(), pages.options.Logger),
+		Turn: 0, Zones: dashboard.LoadZones(configuration.WorldClocksOrDefault(), pages.options.Logger),
 	}
+	scene.Turn = scene.OpeningTurn()
+
 	look := dashboard.Look{
 		Renderer:  pages.options.Renderer,
 		PageNames: names,

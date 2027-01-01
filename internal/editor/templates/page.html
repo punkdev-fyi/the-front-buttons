@@ -86,12 +86,12 @@
 <label for="brick-search">Search bricks</label>
 <input type="search" id="brick-search" class="drawer-search" autocomplete="off" spellcheck="false">
 <p class="drawer-empty" role="status" hidden>No bricks match.</p>
-<p class="help">Drag a brick onto an empty tile to add it there; a bigger one needs that many free tiles, wide by high, from where it is dropped. From the keyboard, choose an empty tile in the grid instead.</p>
+<p class="help">Drag a brick onto an empty tile to add it there; a bigger one needs that many free tiles, wide by high, from where it is dropped. From the keyboard, choose an empty tile in the grid instead; its form offers every brick, and the bigger ones that fit from there.</p>
 {{if .AppName}}<details class="drawer-section" open>
 <summary>{{.AppName}}</summary>
 <ul>{{range .AppTypes}}
 <li draggable="true" data-type="{{.Value}}">{{if .About}}<details class="brick-about"><summary>{{.Label}}</summary><p>{{.About}}</p>{{if .Asks}}<ul>{{range .Asks}}<li>{{.}}</li>{{end}}</ul>{{end}}</details>{{else}}{{.Label}}{{end}}</li>{{end}}{{range .AppGroups}}
-<li draggable="true" data-group="{{.Name}}" data-width="{{.Width}}" data-height="{{.Height}}">{{.Label}}</li>{{end}}
+<li draggable="true" data-group="{{.Name}}" data-width="{{.Width}}" data-height="{{.Height}}">{{if .About}}<details class="brick-about"><summary>{{.Label}}</summary><p>{{.About}}</p></details>{{else}}{{.Label}}{{end}}</li>{{end}}
 </ul>
 </details>
 {{end}}<details class="drawer-section">
@@ -103,7 +103,7 @@
 {{range .FixedGroups}}<details class="drawer-section">
 <summary>{{.Size}}</summary>
 <ul>
-<li draggable="true" data-group="{{.Name}}" data-width="{{.Width}}" data-height="{{.Height}}">{{.Label}}</li>
+<li draggable="true" data-group="{{.Name}}" data-width="{{.Width}}" data-height="{{.Height}}">{{if .About}}<details class="brick-about"><summary>{{.Label}}</summary><p>{{.About}}</p></details>{{else}}{{.Label}}{{end}}</li>
 </ul>
 </details>
 {{end}}</div>
@@ -204,7 +204,7 @@
 <tr><th scope="row">Undo or redo</th><td>Command-Z, Shift-Command-Z</td></tr>
 <tr><th scope="row">Reorder pages</th><td>Drag a page's name along the list</td></tr>
 <tr><th scope="row">Rename the page</th><td>Double-click its name in the list</td></tr>
-<tr><th scope="row">Add a key</th><td>Drag a brick from the Bricks drawer onto an empty tile</td></tr>
+<tr><th scope="row">Add a key</th><td>Drag a brick from the Bricks drawer onto an empty tile, or open the tile</td></tr>
 <tr><th scope="row">Open Bricks</th><td>B</td></tr>
 <tr><th scope="row">Open In use</th><td>/</td></tr>
 <tr><th scope="row">Rename, move, copy or delete the page, or add one</th><td>Open Page maintenance, under the grid</td></tr>

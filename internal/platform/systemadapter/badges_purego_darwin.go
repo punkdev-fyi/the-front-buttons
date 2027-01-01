@@ -76,14 +76,18 @@ var badgeBinding = objcbridge.Bind(func() (badgeMessages, error) {
 // asked.
 type pureApplicationBadges struct {
 	trusted       func() bool
+	ask           func()
 	messages      func() (badgeMessages, error)
 	accessibility accessibilityCalls
 }
 
-// newPureApplicationBadges returns the ApplicationBadges through purego.
-func newPureApplicationBadges() pureApplicationBadges {
+// newPureApplicationBadges returns the ApplicationBadges through purego. A
+// refusal calls ask, the key presser's RequestAccessibility, which prompts
+// once however often it is called.
+func newPureApplicationBadges(ask func()) pureApplicationBadges {
 	return pureApplicationBadges{
 		trusted:       pureAccessibilityTrusted,
+		ask:           ask,
 		messages:      badgeBinding,
 		accessibility: systemAccessibility(),
 	}
@@ -93,6 +97,8 @@ func newPureApplicationBadges() pureApplicationBadges {
 // and cannot be cancelled part way, so the context is not consulted.
 func (badges pureApplicationBadges) Badges(context.Context) (map[string]string, error) {
 	if !badges.trusted() {
+		badges.ask()
+
 		return nil, platform.ErrBadgesNotPermitted
 	}
 

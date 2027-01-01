@@ -42,6 +42,9 @@ disagree, this file is the contract and the software is wrong.
   accept an address holding a user name or password.
 - **MUST** switch to an application that is already running, restoring a minimised
   window, rather than start a second copy.
+- **MUST** find a running application on macOS, to bring it forward or to quit it, by
+  whatever `application` holds: its bundle identifier, its name, or its bundle's
+  file name, with or without .app.
 - **MUST** quit the application on the third quick press, as its own Quit command
   does. The first press still opens it and the second does nothing.
 - **MUST**, on Windows, where there is no one way to quit, close the application's own
@@ -67,7 +70,8 @@ disagree, this file is the contract and the software is wrong.
   Left, Right, Up, Down, Home, End, PageUp, PageDown, Minus, Equals, LeftBracket,
   RightBracket, Backslash, Semicolon, Quote, Comma, Period, Slash and Grave.
 - **MUST** show the shortcut, as the system it runs on writes it, on a `press_shortcut`
-  key without a label.
+  key without a label. A punctuation key shows its mark, so Command and
+  LeftBracket read ⌘[ on macOS.
 
 ## 4. The deck itself
 
@@ -103,6 +107,8 @@ disagree, this file is the contract and the software is wrong.
 - **MUST** read Spotify every second while it runs and every five seconds while it is
   closed.
 - **MUST** fetch art only from Spotify's image server, at most 2 MB, within 5 seconds.
+- **MUST** ask macOS for the Automation permission to control Spotify when a key first
+  needs it, and show `permission` while it is refused.
 - **MUST** show `unavailable` on Windows, where these keys do not work.
 
 ## 6. GitHub Actions: `pipeline_status`
@@ -210,6 +216,8 @@ Mural's API, with the person's own sign in. Mural is at `app.mural.co` only.
 
 ### Reading the board
 
+- **MUST** read a board's answer of up to 4 MiB, so a board full of long notes is still
+  counted, and treat a longer one as `network`.
 - **MUST** read private mode and an open vote every 10 seconds, and again at once after a
   press.
 - **MUST** treat a board with no timer, or no private mode session, as idle rather than as

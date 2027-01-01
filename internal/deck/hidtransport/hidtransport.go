@@ -193,7 +193,8 @@ func (opened *device) Write(report []byte) error {
 	return nil
 }
 
-// SendFeatureReport sends one feature report.
+// SendFeatureReport sends one feature report, such as the brightness or a
+// reset, tried again like any write.
 func (opened *device) SendFeatureReport(report []byte) error {
 	opened.mutex.Lock()
 	defer opened.mutex.Unlock()
@@ -202,7 +203,14 @@ func (opened *device) SendFeatureReport(report []byte) error {
 		return fmt.Errorf("sending a feature report: %w", deck.ErrDisconnected)
 	}
 
-	sendError := opened.handle.sendFeature(report)
+	sendError := retryTransient(func() error {
+		attemptError := opened.handle.sendFeature(report)
+		if attemptError != nil {
+			return fmt.Errorf("attempt: %w", attemptError)
+		}
+
+		return nil
+	})
 	if sendError != nil {
 		return disconnected("sending a feature report", sendError)
 	}

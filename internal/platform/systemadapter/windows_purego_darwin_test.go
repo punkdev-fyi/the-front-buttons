@@ -15,6 +15,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/TheScottBot/the-front-buttons/internal/platform"
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
@@ -57,7 +58,13 @@ func readWindows(t *testing.T, prefix string) []AppWindow {
 //
 //nolint:ireturn // the lister's own type
 func realWindows(listContext context.Context, prefix string) (WindowSnapshot, error) {
-	return newPureWindowCycler(func() {}).list(listContext, prefix)
+	return newPureWindowCycler(func() {}).list(listContext, windowsOf(prefix))
+}
+
+// windowsOf is the group of applications whose identifier starts with a
+// prefix.
+func windowsOf(prefix string) platform.WindowGroup {
+	return platform.WindowGroup{Prefix: prefix, Excluded: nil, Included: nil}
 }
 
 // regularApplications reads the bundle identifier of the frontmost
@@ -487,7 +494,7 @@ func TestPureWindows_ListsTheStandardWindows_AndMarksTheFocusedOneByValue_OnAFak
 	desktop := newFakeDesktop(t)
 	name := finderName(t)
 
-	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), "com.apple.find")
+	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), windowsOf("com.apple.find"))
 	if listError != nil {
 		t.Fatalf("listing windows: %v", listError)
 	}
@@ -513,7 +520,7 @@ func TestPureWindows_ReleasesEveryReferenceItOwns_AndNoOther_OnAFakeDesktop(t *t
 	ledger := newOwnershipLedger(t)
 
 	snapshot, listError := pureWindowLister{calls: ledger.counting(desktop.calls())}.list(
-		context.Background(), finderIdentifier)
+		context.Background(), windowsOf(finderIdentifier))
 	if listError != nil {
 		t.Fatalf("listing windows: %v", listError)
 	}
@@ -543,7 +550,7 @@ func TestPureWindows_HoldsEachWindow_AcrossCalls_OnAFakeDesktop(t *testing.T) {
 
 	desktop := newFakeDesktop(t)
 
-	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), finderIdentifier)
+	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), windowsOf(finderIdentifier))
 	if listError != nil {
 		t.Fatalf("listing windows: %v", listError)
 	}
@@ -580,7 +587,7 @@ func TestPureWindows_Raise_RestoresRaisesAndBringsForward_OnAFakeDesktop(t *test
 
 	desktop := newFakeDesktop(t)
 
-	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), finderIdentifier)
+	snapshot, listError := pureWindowLister{calls: desktop.calls()}.list(context.Background(), windowsOf(finderIdentifier))
 	if listError != nil {
 		t.Fatalf("listing windows: %v", listError)
 	}
@@ -727,7 +734,7 @@ func TestPureWindows_ReleasesEveryReferenceItOwns_OnTheDesktop(t *testing.T) {
 	lister := pureWindowLister{calls: ledger.counting(realWindowCalls())}
 
 	for _, prefix := range append(coveringPrefixes(identifiers), frontmost) {
-		snapshot, listError := lister.list(context.Background(), prefix)
+		snapshot, listError := lister.list(context.Background(), windowsOf(prefix))
 		if listError != nil {
 			t.Fatalf("listing windows for %q: %v", prefix, listError)
 		}

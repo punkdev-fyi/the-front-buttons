@@ -20,6 +20,7 @@ import (
 // it; Calculator is what the acting tests open and quit.
 const (
 	quitTestDockBundleID       = "com.apple.dock"
+	quitTestDockName           = "Dock"
 	quitTestCalculatorBundleID = "com.apple.calculator"
 	quitTestUnknownBundleID    = "com.example.front-buttons.no-such-application"
 	quitTestWait               = 10 * time.Second
@@ -89,11 +90,11 @@ func TestPureQuit_FindsTheDock_ByBundleID_ByName_AndByName_dot_app(t *testing.T)
 	t.Parallel()
 
 	byBundle := quitCandidatesFor(t, quitTestDockBundleID)
-	if len(byBundle) != 1 || byBundle[0].name != "Dock" || byBundle[0].processID <= 0 {
+	if len(byBundle) != 1 || byBundle[0].name != quitTestDockName || byBundle[0].processID <= 0 {
 		t.Fatalf("want the one Dock by its bundle ID, got %v", byBundle)
 	}
 
-	for _, identifier := range []string{"Dock", "Dock.app"} {
+	for _, identifier := range []string{quitTestDockName, quitTestDockName + ".app"} {
 		if found := quitCandidatesFor(t, identifier); !slices.Equal(found, byBundle) {
 			t.Errorf("%s: want the Dock %v, got %v", identifier, byBundle, found)
 		}

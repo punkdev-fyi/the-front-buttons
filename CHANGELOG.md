@@ -15,8 +15,35 @@ code since the previous tag, and which author gates were cleared at which commit
   `platform_bridge: purego` still loads and does nothing; `platform_bridge: cgo`
   is refused. The `platform bridge` log lines are gone.
 
+### Fixed
+
+- A key held while the deck was unplugged is forgotten, rather than acting when the
+  deck comes back and the key in its place is let go.
+- The Mural client follows no redirect, which could have sent the sign in's secrets
+  elsewhere, and reads board answers of up to 4 MiB rather than cutting them at
+  64 KiB.
+- The log goes to standard error only from a terminal, so `launchd.log` no longer
+  holds a second copy. It is made private, and emptied when over 1 MiB.
+- The Windows task starts the daemon again after a failure, each minute, up to ten
+  times. Not yet checked on a Windows machine; install again to get it.
+- A key showing a badge asks for Accessibility and shows `permission` while macOS has
+  not allowed it.
+- The brightness and a reset are tried three times, as images are.
+- An application given by name can be brought forward on macOS.
+- The dashboard reaches every regular page, paging past the first eight, and opens
+  with the page it was opened from in view.
+- The JetBrains window keys include Android Studio.
+- A reload keeps the app screen showing by its name when the order changes.
+- A shortcut's own label shows a punctuation key's mark, such as ⌘[.
+
 ### Added
 
+- An empty tile's form in the editor offers the groups that fit from that tile, so
+  a group can be placed without dragging.
+- Groups holding keys that do not work on Windows are marked there, as the keys
+  themselves are.
+- Icons that could not be drawn, and configuration reloads by result, are counted
+  on the Diagnostics page.
 - The specification covers everything built so far, in five files beside
   `docs/SPECIFICATION.md`, which lists them and what each replaces.
 - A repository check refuses `import "C"` in any package.

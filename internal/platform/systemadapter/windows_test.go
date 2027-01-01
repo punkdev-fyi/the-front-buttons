@@ -18,6 +18,7 @@ const (
 	pycharmID = "com.jetbrains.pycharm"
 	riderID   = "com.jetbrains.rider"
 	toolboxID = "com.jetbrains.toolbox"
+	studioID  = "com.google.android.studio"
 )
 
 // The window titles the window tests use: the author's projects, by IDE.
@@ -31,7 +32,7 @@ const (
 
 // jetbrains is the group the author's keys cycle.
 func jetbrains() platform.WindowGroup {
-	return platform.WindowGroup{Prefix: "com.jetbrains.", Excluded: []string{toolboxID}}
+	return platform.WindowGroup{Prefix: "com.jetbrains.", Excluded: []string{toolboxID}, Included: []string{studioID}}
 }
 
 // snapshotFake is a fixed list of windows that records which it raised and
@@ -91,7 +92,7 @@ func cycleAsking(t *testing.T, fake *snapshotFake, trusted bool, step int, ask f
 	t.Helper()
 
 	cycler := systemadapter.NewWindowCyclerWith(func() bool { return trusted },
-		func(context.Context, string) (systemadapter.WindowSnapshot, error) { return fake, nil }, ask)
+		func(context.Context, platform.WindowGroup) (systemadapter.WindowSnapshot, error) { return fake, nil }, ask)
 
 	// The test inspects the cycler's own error.
 	return cycler.CycleWindows(t.Context(), jetbrains(), step) //nolint:wrapcheck // see above
@@ -188,7 +189,7 @@ func TestWindowCycler_AddsUpPressesMadeWhileOneIsUnderWay(t *testing.T) {
 		// the last raise brought forward.
 		focused, listings, raised := punchTitle, 0, []string(nil)
 
-		list := func(context.Context, string) (systemadapter.WindowSnapshot, error) {
+		list := func(context.Context, platform.WindowGroup) (systemadapter.WindowSnapshot, error) {
 			listings++
 
 			time.Sleep(time.Second)
@@ -220,4 +221,20 @@ func TestWindowCycler_AddsUpPressesMadeWhileOneIsUnderWay(t *testing.T) {
 				buttonsTitle, gameTitle, listings, raised)
 		}
 	})
+}
+
+// TestWindowCycler_IncludesAndroidStudio: an IDE named in the group is moved
+// through with the rest, though its identifier starts otherwise.
+func TestWindowCycler_IncludesAndroidStudio(t *testing.T) {
+	t.Parallel()
+
+	fake := openWindows(gameTitle)
+	fake.windows = append(fake.windows, systemadapter.AppWindow{
+		Application: "Android Studio", Identifier: studioID, Title: "phone", Focused: false, Index: len(fake.windows),
+	})
+
+	cycleError := cycleFrom(t, fake, true, 1) // wraps to the first, by application
+	if cycleError != nil || len(fake.raised) != 1 || fake.raised[0] != "phone" {
+		t.Errorf("want Android Studio's window raised, got %v (%v)", fake.raised, cycleError)
+	}
 }

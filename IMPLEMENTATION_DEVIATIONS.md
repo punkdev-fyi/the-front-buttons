@@ -131,7 +131,7 @@ Recorded 12 November 2026, during TE8, by the agent under DV2.
 missing required fields explicitly rather than tolerating them", for bytes from
 outside the trust boundary.
 
-**What is done instead:** the GitHub Actions client reads only `status`,
+**What is done instead:** the GitHub Actions client reads only `id`, `status`,
 `conclusion` and `html_url` from each run and ignores every other field. Every
 other 0.10 obligation holds: the response is bounded at 1 MiB before parsing, a
 malformed body is refused, an empty run list is refused, and the run address is

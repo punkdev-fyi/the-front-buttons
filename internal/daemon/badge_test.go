@@ -136,3 +136,52 @@ func TestDaemon_LogsABadgeFailure_Once(t *testing.T) {
 		running.stop(t)
 	})
 }
+
+// TestDaemon_ShowsPermission_WhileBadgesAreNotAllowed: a key showing a badge
+// says macOS has not allowed it, still opens its application, and goes back to
+// itself once it has.
+func TestDaemon_ShowsPermission_WhileBadgesAreNotAllowed(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		running, device := startBadgeHarness(t, true)
+		plain := render.Appearance{Label: appIconTestLabel}
+		refused := plain
+		refused.ErrorReason = "permission"
+
+		showsPermission := func() bool {
+			drawn := drawnImage(t, device, 0)
+
+			return distance(drawn, running.renderer.Render(refused)) < distance(drawn, running.renderer.Render(plain))
+		}
+
+		running.badges.Fail(platform.ErrBadgesNotPermitted)
+		time.Sleep(settle)
+		synctest.Wait()
+
+		if !showsPermission() {
+			t.Error("want the key to say it has no permission")
+		}
+
+		tap(device, 0)
+
+		if launched := running.launches.Launched(); len(launched) != 1 {
+			t.Errorf("want the key to open its application still, got %v", launched)
+		}
+
+		if !showsPermission() {
+			t.Error("want the key to say so after a press too")
+		}
+
+		running.badges.Fail(nil)
+		running.badges.Show(map[string]string{})
+		time.Sleep(settle)
+		synctest.Wait()
+
+		if showsPermission() {
+			t.Error("want the key itself once badges are allowed")
+		}
+
+		running.stop(t)
+	})
+}

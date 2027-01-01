@@ -24,6 +24,8 @@ type FakeDriver struct {
 	refuseOpen       error
 	failingWrites    int
 	writeCalls       int
+	failingFeatures  int
+	featureCalls     int
 	closeCalls       int
 }
 
@@ -37,6 +39,8 @@ func NewFakeDriver(connections ...deck.Connection) *FakeDriver {
 		refuseOpen:       nil,
 		failingWrites:    0,
 		writeCalls:       0,
+		failingFeatures:  0,
+		featureCalls:     0,
 		closeCalls:       0,
 	}
 }
@@ -57,6 +61,23 @@ func (fake *FakeDriver) RefuseOpen(refusal error) {
 	defer fake.mutex.Unlock()
 
 	fake.refuseOpen = refusal
+}
+
+// FailFeatures makes the next count feature reports fail with IOKit's
+// transient error.
+func (fake *FakeDriver) FailFeatures(count int) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	fake.failingFeatures = count
+}
+
+// FeatureCalls is how many feature reports have been tried.
+func (fake *FakeDriver) FeatureCalls() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.featureCalls
 }
 
 // FailWrites makes the next count writes fail with IOKit's transient error.
@@ -184,8 +205,16 @@ func (opened *fakeHandle) sendFeature(_ []byte) error {
 	opened.driver.mutex.Lock()
 	defer opened.driver.mutex.Unlock()
 
+	opened.driver.featureCalls++
+
 	if opened.gone {
 		return errHandleGone
+	}
+
+	if opened.driver.failingFeatures > 0 {
+		opened.driver.failingFeatures--
+
+		return errFakeTransient
 	}
 
 	return nil

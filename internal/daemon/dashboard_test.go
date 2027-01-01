@@ -243,3 +243,74 @@ func TestDaemon_AReloadClosesTheDashboard(t *testing.T) {
 		running.stop(t)
 	})
 }
+
+// manyPagesConfiguration has ten regular pages, more than a row holds, each
+// with a marker and a key naming it, and the blue application's screens.
+func manyPagesConfiguration(screens int) config.Configuration {
+	const regularPages = 10
+
+	configuration := dashboardConfiguration(screens)
+	pages := make([]config.Page, 0, regularPages+screens)
+
+	for number := range regularPages {
+		name := fmt.Sprintf("Page %d", number+1)
+		pages = append(pages, config.Page{
+			Name: name, Application: "", Keys: []config.Key{markerKey(), button(name, 1, false)},
+		})
+	}
+
+	configuration.Pages = append(pages, configuration.Pages[2:]...)
+
+	return configuration
+}
+
+// TestDaemon_DashboardPagesToTheRegularPagesPastARow: with more regular pages
+// than a row holds, the bottom corners move the row along, wrapping round,
+// while the screens, which fit, stay.
+func TestDaemon_DashboardPagesToTheRegularPagesPastARow(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		running := startHarness(t)
+		running.configurations <- manyPagesConfiguration(2)
+
+		device := deckAttached(t, running)
+
+		holdMarker(device)
+		tap(device, forwardKey)
+		tap(device, dashboardPageRow+1) // Page 10
+		tap(device, besideKeyIndex)
+
+		tap(device, forwardKey) // Page 1
+		holdMarker(device)
+		tap(device, backKey) // wraps to the last row's worth
+		tap(device, dashboardAppRow+1)
+		tap(device, besideKeyIndex)
+
+		assertPresses(t, running, "Page 10", "screen Blue 2")
+
+		running.stop(t)
+	})
+}
+
+// TestDaemon_DashboardOpensWithItsPageInView: opened from a page past the
+// first row's worth, the dashboard shows the row holding it.
+func TestDaemon_DashboardOpensWithItsPageInView(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		running := startHarness(t)
+		running.configurations <- manyPagesConfiguration(0)
+
+		device := deckAttached(t, running)
+
+		tap(device, backKey) // Page 10
+		holdMarker(device)
+		tap(device, dashboardPageRow) // Page 9
+		tap(device, besideKeyIndex)
+
+		assertPresses(t, running, "Page 9")
+
+		running.stop(t)
+	})
+}

@@ -355,3 +355,38 @@ func TestDaemon_ShowsTheAppScreenOnAHoldOnly(t *testing.T) {
 		running.stop(t)
 	})
 }
+
+// TestDaemon_ForgetsAHold_WhenTheDeckIsUnplugged: a key held as the deck goes
+// is forgotten, so the key in its place on the returning deck does only what
+// it does itself.
+func TestDaemon_ForgetsAHold_WhenTheDeckIsUnplugged(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		running, device := startAppScreenHarness(t)
+
+		device.PressKeys(appKeyIndex)
+		time.Sleep(testReadTimeout)
+		synctest.Wait()
+		running.watcher.Detach("deck-a")
+		time.Sleep(settle)
+		synctest.Wait()
+
+		returning := testsupport.NewDeckDeviceTestDouble(xlModel(t))
+		running.watcher.Attach("deck-b", returning)
+		time.Sleep(settle)
+		synctest.Wait()
+
+		tap(returning, forwardKey)
+		tap(returning, appKeyIndex) // empty on Second
+		tap(returning, besideKeyIndex)
+
+		if launched := running.launches.Launched(); len(launched) != 0 {
+			t.Errorf("want the held key forgotten, got %v launched", launched)
+		}
+
+		assertPresses(t, running, "second")
+
+		running.stop(t)
+	})
+}

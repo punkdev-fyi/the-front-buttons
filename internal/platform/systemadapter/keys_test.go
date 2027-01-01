@@ -131,3 +131,24 @@ func TestShortcutText_NamesAShortcutAsEachPlatformDoes(t *testing.T) {
 		t.Errorf("want Ctrl+Alt+Shift+Win+C on Windows, got %q", got)
 	}
 }
+
+// TestShortcutText_WritesAPunctuationKeyByItsMark: a key on a deck has room
+// for its mark, not its name, so Command and LeftBracket read ⌘[.
+func TestShortcutText_WritesAPunctuationKeyByItsMark(t *testing.T) {
+	t.Parallel()
+
+	for name, mark := range map[string]string{
+		"LeftBracket": "[", "RightBracket": "]", "Backslash": "\\", "Semicolon": ";", "Quote": "'", "Comma": ",",
+		"Period": ".", "Slash": "/", "Grave": "`", "Minus": "-", "Equals": "=", "Home": "Home", "PageUp": "PageUp",
+	} {
+		shortcut := platform.Shortcut{Key: name, Control: false, Alt: false, Shift: false, Command: true}
+
+		if got := systemadapter.MacOSShortcutText(shortcut); got != "⌘"+mark {
+			t.Errorf("%s: want ⌘%s on macOS, got %q", name, mark, got)
+		}
+
+		if got := systemadapter.WindowsShortcutText(shortcut); got != "Win+"+mark {
+			t.Errorf("%s: want Win+%s on Windows, got %q", name, mark, got)
+		}
+	}
+}

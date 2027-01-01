@@ -135,3 +135,30 @@ func TestDaemon_KeepsTheScreenShowingThroughAReload(t *testing.T) {
 		running.stop(t)
 	})
 }
+
+// TestDaemon_KeepsTheScreenShowingByName_WhenScreensAreReordered: a reload
+// that puts an application's screens in another order stays on the one
+// showing, wherever it went.
+func TestDaemon_KeepsTheScreenShowingByName_WhenScreensAreReordered(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		running, device := startTwoScreenHarness(t)
+
+		holdAppKey(device)
+		tap(device, forwardKey) // screen two
+
+		reordered := twoScreenConfiguration()
+		reordered.Pages[0], reordered.Pages[3] = reordered.Pages[3], reordered.Pages[0]
+
+		running.configurations <- reordered
+
+		time.Sleep(settle)
+		synctest.Wait()
+
+		tap(device, besideKeyIndex)
+		assertPresses(t, running, "screen two")
+
+		running.stop(t)
+	})
+}

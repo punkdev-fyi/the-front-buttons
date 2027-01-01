@@ -14,7 +14,17 @@
 </select>
 <button type="submit">Use this type</button>
 </form>
-{{if .NotHere}}<p class="not-here" role="note">{{.NotHere}}</p>
+{{if .Groups}}<form method="get" action="/group" class="group-choice">
+<input type="hidden" name="page" value="{{.PageIndex}}">
+<input type="hidden" name="row" value="{{.Row}}">
+<input type="hidden" name="column" value="{{.Column}}">
+<label for="group-size">Or place several keys at once, from this tile</label>
+<select id="group-size" name="size">
+{{range .Groups}}<option value="{{.Name}}">{{.Label}}</option>{{end}}
+</select>
+<button type="submit">Set up these keys</button>
+</form>
+{{end}}{{if .NotHere}}<p class="not-here" role="note">{{.NotHere}}</p>
 {{end}}<form method="post" action="/key" id="key-form">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="page" value="{{.PageIndex}}">

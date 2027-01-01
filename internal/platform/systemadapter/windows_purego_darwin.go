@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/TheScottBot/the-front-buttons/internal/platform"
 	"github.com/TheScottBot/the-front-buttons/internal/platform/objcbridge"
 )
 
@@ -152,12 +152,11 @@ type pureWindows struct {
 }
 
 // list snapshots the standard windows of every running regular application
-// whose identifier starts with the prefix; an empty prefix matches none, as
-// NSString's hasPrefix: does. Reading windows cannot be cancelled part way
+// in the group. Reading windows cannot be cancelled part way
 // and takes milliseconds, so the context is not consulted.
 //
 //nolint:ireturn // a WindowLister returns the snapshot as its interface
-func (lister pureWindowLister) list(_ context.Context, prefix string) (WindowSnapshot, error) {
+func (lister pureWindowLister) list(_ context.Context, group platform.WindowGroup) (WindowSnapshot, error) {
 	bindings, bindError := boundWindows()
 	if bindError != nil {
 		return nil, bindError
@@ -171,8 +170,7 @@ func (lister pureWindowLister) list(_ context.Context, prefix string) (WindowSna
 
 		for _, running := range objcbridge.RunningApplications() {
 			identifier := objcbridge.GoStringFromNS(running.Send(bindings.bundleIdentifier))
-			if objc.Send[int](running, bindings.activationPolicy) != activationPolicyRegular || identifier == "" ||
-				prefix == "" || !strings.HasPrefix(identifier, prefix) {
+			if objc.Send[int](running, bindings.activationPolicy) != activationPolicyRegular || !group.Holds(identifier) {
 				continue
 			}
 

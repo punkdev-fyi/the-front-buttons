@@ -50,7 +50,7 @@ cgo off.
 | Top | `platform_bridge` | no | `purego` only. It does nothing, and is accepted so that older files load |
 | Page | `name` | yes | 1 to 24 characters |
 | Page | `application` | no | The application the page is a screen of, up to 512 characters |
-| Page | `keys` | no | The page's keys |
+| Page | `keys` | yes | The page's keys; an empty list for a page with none |
 | Key | `row`, `column` | yes | 0 to 3 from the top, 0 to 7 from the left |
 | Key | `kind` with `parameters`, or `preset` with `fields` | yes | Exactly one of the two |
 
@@ -74,6 +74,12 @@ cgo off.
   the one host it may be sent to, and refuse to send it anywhere else.
 - **MUST NOT** put a secret in the configuration, the log, a page or a command line.
 - **MUST** hold Mural's short lived access token in memory only.
+- **MUST NOT** follow a redirect from Mural, which would send the sign in's secrets or
+  token wherever it pointed. The key shows `refused`.
+- The editor's own token is the one exception to where secrets are kept: it is in a
+  file in the state folder that only the person can read, so that `-open-editor`
+  can ask the running daemon for a login link. It opens nothing but the editor on
+  this machine.
 
 ## 4. Network
 
@@ -95,15 +101,26 @@ cgo off.
 
 - **MUST** write a log only the person can read, started afresh at 1 MiB with three older
   files kept.
-- **MUST** record state changes, key kinds and positions, and reasons. **MUST NOT** record
-  an address, an ID, a secret or what a key typed.
+- **MUST** write the log to standard error as well only when run from a terminal, or when
+  the log file cannot be opened. The login agent sends standard error to
+  `launchd.log`, which is then left for what a crash prints, readable by the person
+  alone and emptied at a start that finds it over 1 MiB.
+- **MUST** record state changes, key kinds and positions, reasons, application
+  identifiers and the badges shown, icon file names, credential names, the editor's
+  own address, and the paths of the configuration file and state folder.
+- **MUST NOT** record an address a key opens, an ID from a link or preset, a secret or what
+  a key typed.
 - **MUST** count key presses, key errors, deck connections, disconnections and busy spells,
-  GitHub requests and its remaining rate limit, and refused editor requests.
+  GitHub requests and its remaining rate limit, refused editor requests, icons that
+  could not be drawn, and configuration reloads by result: accepted, rejected or
+  unreadable.
 
 ## 7. Installing and running
 
-- **MUST** install without administrator rights or a driver, start at login, and restart
-  after a failure.
+- **MUST** install without administrator rights or a driver, and start at login.
+- **MUST** restart after a failure, and not after a clean stop. macOS restarts it at once.
+  Windows tries again each minute, up to ten times. Not yet checked on a Windows
+  machine.
 - **MUST** have the install scripts take the start up definition from the program itself, so
   it is written once.
 - **MUST** refuse to install a Windows build that would keep a console window open.

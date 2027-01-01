@@ -1,6 +1,10 @@
 package editor
 
-import "github.com/TheScottBot/the-front-buttons/internal/brick"
+import (
+	"strings"
+
+	"github.com/TheScottBot/the-front-buttons/internal/brick"
+)
 
 // What does not run on the machine the editor runs on: a kind its brick marks
 // as not running on this platform is marked in the drawer and the type list,
@@ -35,6 +39,36 @@ func (pages *pageHandlers) markNotHere(option typeOption, kindName string) typeO
 	option.About = "Not available on " + platformName(pages.options.Platform) + ": " + reason + " " + option.About
 
 	return option
+}
+
+// groupNotHere is why a group does not run on this machine: the reason of its
+// first part that does not, or nothing where every part runs.
+func (pages *pageHandlers) groupNotHere(parts []string) string {
+	known := pages.groupParts()
+
+	for _, partName := range parts {
+		kindName, isKind := strings.CutPrefix(known[partName].choice, kindChoicePrefix)
+		if !isKind {
+			continue
+		}
+
+		if note := pages.notHereNote(kindName); note != "" {
+			return note
+		}
+	}
+
+	return ""
+}
+
+// markGroupNotHere marks a group that does not run on this machine as a type
+// choice is marked: after its label, and with why.
+func (pages *pageHandlers) markGroupNotHere(view appGroupView, parts []string) appGroupView {
+	view.About = pages.groupNotHere(parts)
+	if view.About != "" {
+		view.Label += " (not on " + platformName(pages.options.Platform) + ")"
+	}
+
+	return view
 }
 
 // notHereNote is what a key form says above its fields when its kind does not

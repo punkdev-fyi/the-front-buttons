@@ -122,6 +122,23 @@ func TestPureActivation_ReportsAnApplicationNotRunning(t *testing.T) {
 	}
 }
 
+// TestPureActivation_FindsAnApplicationByItsName: an app screen's application
+// may be given by name, as the launcher takes it, and is found running by it.
+func TestPureActivation_FindsAnApplicationByItsName(t *testing.T) {
+	t.Parallel()
+
+	dock := runningProcessOf(t, activationDock)
+
+	for _, identifier := range []string{quitTestDockName, quitTestDockName + ".app"} {
+		witness := newActivationWitness(t, dock, dock)
+
+		failure := witness.activator().ActivateApplication(t.Context(), identifier)
+		if failure != nil {
+			t.Errorf("%s: want the Dock found, got %v", identifier, failure)
+		}
+	}
+}
+
 func TestPureActivation_BindsEveryMessage(t *testing.T) {
 	t.Parallel()
 

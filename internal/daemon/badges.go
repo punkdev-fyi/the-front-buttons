@@ -2,13 +2,20 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/TheScottBot/the-front-buttons/internal/brick"
 	"github.com/TheScottBot/the-front-buttons/internal/config"
+	"github.com/TheScottBot/the-front-buttons/internal/platform"
+	"github.com/TheScottBot/the-front-buttons/internal/render"
 )
+
+// reasonPermission is what a key showing a badge says while macOS has not
+// allowed badges to be read.
+const reasonPermission = "permission"
 
 // badgeInterval is how often the Dock's badges are read while a key shows
 // one: soon enough that a new message shows within a few seconds, and cheap,
@@ -23,16 +30,18 @@ type badgesEvent struct {
 
 // badgeState is what the loop knows of badges: the applications whose badge a
 // key shows, by lower case identifier; the badges last read; whether a read is
-// under way; and the last failure logged.
+// under way; the last failure logged; and whether the last read was refused
+// for want of permission.
 type badgeState struct {
 	wanted  map[string]bool
 	shown   map[string]string
 	reading bool
 	failure string
+	refused bool
 }
 
 func newBadgeState() badgeState {
-	return badgeState{wanted: map[string]bool{}, shown: map[string]string{}, reading: false, failure: ""}
+	return badgeState{wanted: map[string]bool{}, shown: map[string]string{}, reading: false, failure: "", refused: false}
 }
 
 // wantedBadge is the lower case identifier of the application whose badge a
@@ -81,7 +90,8 @@ func (state *loopState) readBadges(runContext context.Context) {
 
 // handleBadges takes a read's badges, logs each wanted badge that changed,
 // and redraws the keys showing it. A failure is logged once until it changes,
-// and clears the badges rather than leaving old ones showing.
+// and clears the badges rather than leaving old ones showing. A refusal for
+// want of permission, or its end, redraws every key showing a badge.
 func (state *loopState) handleBadges(runContext context.Context, read badgesEvent) {
 	state.badges.reading = false
 
@@ -96,9 +106,14 @@ func (state *loopState) handleBadges(runContext context.Context, read badgesEven
 		state.badges.failure = ""
 	}
 
+	refused := errors.Is(read.failure, platform.ErrBadgesNotPermitted)
 	changed := map[string]bool{}
 
 	for identifier := range state.badges.wanted {
+		if refused != state.badges.refused {
+			changed[identifier] = true
+		}
+
 		if read.badges[identifier] != state.badges.shown[identifier] {
 			changed[identifier] = true
 			state.options.Logger.InfoContext(runContext, "application badge",
@@ -106,7 +121,7 @@ func (state *loopState) handleBadges(runContext context.Context, read badgesEven
 		}
 	}
 
-	state.badges.shown = read.badges
+	state.badges.shown, state.badges.refused = read.badges, refused
 	state.mirrorWhere(runContext, func(configured configuredKey) bool {
 		identifier, wanted := wantedBadge(configured.key.Parameters)
 
@@ -129,12 +144,18 @@ func (state *loopState) repaintBadged(runContext context.Context, changed map[st
 	}
 }
 
-// badgeFor is the badge a key shows: its application's, if it asks for one.
-func (state *loopState) badgeFor(configured configuredKey) string {
+// drawBadge gives a key its application's badge, if it asks for one, or while
+// macOS has not allowed badges to be read, says so unless the key already has
+// an error to show.
+func (state *loopState) drawBadge(configured configuredKey, appearance *render.Appearance) {
 	identifier, wanted := wantedBadge(configured.key.Parameters)
 	if !wanted {
-		return ""
+		return
 	}
 
-	return state.badges.shown[identifier]
+	appearance.Badge = state.badges.shown[identifier]
+
+	if state.badges.refused && appearance.ErrorReason == "" {
+		appearance.ErrorReason = reasonPermission
+	}
 }

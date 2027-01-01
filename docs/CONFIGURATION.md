@@ -80,9 +80,10 @@ in Thyme's date colour, with its word, year, month or day, a little smaller in
 the bottom right. Both tick each second. The
 second row holds your regular pages, each by its number and name,
 the page you came from marked; the third holds the app screens, each by its
-application's icon and name. Pressing a page or screen shows it. With more app
-screens than a row holds, the paging tiles in the bottom corners move that row
-along, a row's worth at a time. The dashboard stays until a key is pressed; a
+application's icon and name. Pressing a page or screen shows it. With more
+pages or screens than a row holds, the paging tiles in the bottom corners move
+both rows along, a row's worth at a time; a row that fits stays as it is, and
+the dashboard opens with the page you came from in view. The dashboard stays until a key is pressed; a
 tap on the marker, rather than a hold, still does nothing. The editor's
 Dashboard section shows it as the deck draws it.
 
@@ -122,7 +123,8 @@ Tick Show notifications on an `open_application` key, `show_notifications:
 true` in the file, and the key shows the badge its application has on its Dock
 icon, top right in the Dock's red: a count, or a dot for a badge without one.
 It follows the Dock within a couple of seconds. Reading the Dock needs the
-Accessibility permission key presses already need. Not available on Windows
+Accessibility permission key presses already need: without it the key shows
+`permission`, macOS asks for it, and the key still opens its application. Not available on Windows
 yet.
 
 ## Triple press to close

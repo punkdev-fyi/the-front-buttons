@@ -62,13 +62,29 @@ type ShortcutPresser interface {
 	ForThisPlatform(pair ShortcutPair) Shortcut
 }
 
-// keyMarks are the keys written as the mark on them, or more plainly than
-// their names, when a shortcut is written out.
+// keyMarks are the punctuation keys' marks.
 //
 //nolint:gochecknoglobals // a fixed table
 var keyMarks = map[string]string{
 	"LeftBracket": "[", "RightBracket": "]", "Backslash": "\\", "Semicolon": ";", "Quote": "'",
 	"Comma": ",", "Period": ".", "Slash": "/", "Grave": "`", "Minus": "-", "Equals": "=",
+}
+
+// KeyMark is a key as its keycap has it: a punctuation key's mark, and any
+// other key's name.
+func KeyMark(key string) string {
+	if mark, found := keyMarks[key]; found {
+		return mark
+	}
+
+	return key
+}
+
+// plainKeyNames are the keys written more plainly than their names when a
+// shortcut is written out in words.
+//
+//nolint:gochecknoglobals // a fixed table
+var plainKeyNames = map[string]string{
 	"Left": "Left arrow", "Right": "Right arrow", "Up": "Up arrow", "Down": "Down arrow",
 	"ForwardDelete": "Forward Delete", "PageUp": "Page Up", "PageDown": "Page Down",
 }
@@ -90,9 +106,9 @@ func ShortcutWords(shortcut Shortcut, mac bool) string {
 		}
 	}
 
-	key := shortcut.Key
-	if mark, found := keyMarks[key]; found {
-		key = mark
+	key, found := plainKeyNames[shortcut.Key]
+	if !found {
+		key = KeyMark(shortcut.Key)
 	}
 
 	return strings.Join(append(words, key), " + ")

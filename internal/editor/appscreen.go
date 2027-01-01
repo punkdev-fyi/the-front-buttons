@@ -231,6 +231,9 @@ type appGroupView struct {
 	Height int
 	// Size names the section a drawer's own group is shown in.
 	Size string
+	// About says the group does not run on this machine, and why; empty where
+	// it runs.
+	About string
 }
 
 // appGroupName is what the drawer and the group form call an application's
@@ -249,11 +252,11 @@ func (pages *pageHandlers) appGroupViews(page config.Page) []appGroupView {
 	views := make([]appGroupView, 0, len(set.Groups))
 
 	for _, group := range set.Groups {
-		views = append(views, appGroupView{
+		views = append(views, pages.markGroupNotHere(appGroupView{
 			Name:  appGroupName(set, group),
 			Label: fmt.Sprintf("%dx%d %s", group.Width, group.Height, group.Label),
-			Width: group.Width, Height: group.Height, Size: "",
-		})
+			Width: group.Width, Height: group.Height, Size: "", About: "",
+		}, group.Kinds))
 	}
 
 	return views

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"image"
+	"slices"
+	"strings"
 )
 
 // ErrLaunchRefused reports a URL or application identifier refused before
@@ -184,10 +186,21 @@ var (
 
 // WindowGroup names the applications whose windows a key moves through: every
 // running application whose identifier starts with Prefix, but those named in
-// Excluded.
+// Excluded, and those named in Included, whatever they start with.
 type WindowGroup struct {
 	Prefix   string
 	Excluded []string
+	Included []string
+}
+
+// Holds reports whether an application is one of the group's.
+func (group WindowGroup) Holds(identifier string) bool {
+	if slices.Contains(group.Included, identifier) {
+		return true
+	}
+
+	return group.Prefix != "" && strings.HasPrefix(identifier, group.Prefix) &&
+		!slices.Contains(group.Excluded, identifier)
 }
 
 // WindowCycler brings forward the window a step from the one in front, among

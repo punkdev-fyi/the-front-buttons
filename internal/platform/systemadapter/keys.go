@@ -227,5 +227,5 @@ func shortcutText(shortcut platform.Shortcut, names [4]string, joiner string) st
 		}
 	}
 
-	return strings.Join(append(parts, shortcut.Key), joiner)
+	return strings.Join(append(parts, platform.KeyMark(shortcut.Key)), joiner)
 }

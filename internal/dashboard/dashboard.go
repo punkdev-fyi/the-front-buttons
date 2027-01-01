@@ -7,9 +7,9 @@
 // goes back to the page; the rest of the top row is the local time, HHMMSS, a
 // figure to a key, and its last key the world icon, which shows the world
 // clocks. The second row holds the regular pages, each by its number and
-// name, the page held from marked; the third the app screens, each by its
-// application's icon and name, a row's worth at a time; and the bottom
-// corners page that row along when there are more.
+// name, and the third the app screens, each by its application's icon and
+// name, the page held from marked, a row's worth of each at a time; and the
+// bottom corners page both rows along when either has more.
 //
 // The world clocks are a row each from the top, its label and then its
 // HHMMSS, the rows past them blank, with the world icon kept in the top right
@@ -125,16 +125,16 @@ func LoadZones(clocks []config.WorldClock, logger *slog.Logger) []Zone {
 
 // Scene is everything the dashboard's layout depends on: the deck's grid,
 // the view showing, the page it was opened from, the regular pages and the
-// app screens by their index in the pages, how far the screens row has been
-// paged along, and the world clocks.
+// app screens by their index in the pages, which row's worth of them the
+// paging tiles have turned to, and the world clocks.
 type Scene struct {
-	Grid         layout.Grid
-	View         View
-	FromPage     int
-	Regular      []int
-	ScreenPages  []int
-	ScreenOffset int
-	Zones        []Zone
+	Grid        layout.Grid
+	View        View
+	FromPage    int
+	Regular     []int
+	ScreenPages []int
+	Turn        int
+	Zones       []Zone
 }
 
 // Look is what drawing the dashboard needs beyond its layout: the renderer,
@@ -182,13 +182,13 @@ const (
 	// rowClock: the way back in its first key, the local time across the
 	// next six, and the world icon in its last.
 	rowClock
-	// rowPages: the regular pages, from the first.
-	rowPages
-	// rowScreens: the app screens, a row's worth from where the paging tiles
+	// rowPages: the regular pages, a row's worth from where the paging tiles
 	// have moved it.
+	rowPages
+	// rowScreens: the app screens, paged along with the pages.
 	rowScreens
 	// rowPaging: the paging tiles in their corners, when there are more
-	// screens than a row holds.
+	// pages or screens than a row holds.
 	rowPaging
 )
 
@@ -198,12 +198,18 @@ func rows() []row {
 	return []row{rowClock, rowPages, rowScreens, rowPaging}
 }
 
-// ScreenRows is how many rows' worth of app screens there are to page
-// through.
-func (scene Scene) ScreenRows() int {
-	columns := scene.Grid.Columns()
+// Turns is how many rows' worth the paging tiles move through: as many as the
+// longer of the regular pages and the app screens takes, and at least one.
+func (scene Scene) Turns() int {
+	return max(scene.rowsWorth(scene.Regular), scene.rowsWorth(scene.ScreenPages))
+}
 
-	return (len(scene.ScreenPages) + columns - 1) / columns
+// OpeningTurn is the turn that has the page the dashboard was opened from in
+// view.
+func (scene Scene) OpeningTurn() int {
+	at := max(slices.Index(scene.Regular, scene.FromPage), slices.Index(scene.ScreenPages, scene.FromPage), 0)
+
+	return at / scene.Grid.Columns()
 }
 
 // Image draws one key of the dashboard as it is at a moment.
@@ -233,7 +239,7 @@ func (scene Scene) Image(look Look, shown Tile, now time.Time) image.Image {
 		}
 
 		return renderer.RenderNavigation(direction, layout.PageIndication{
-			Number: scene.ScreenOffset/scene.Grid.Columns() + 1, Count: scene.ScreenRows(),
+			Number: scene.Turn + 1, Count: scene.Turns(),
 			CurrentName: "", PreviousName: "", NextName: "",
 		}, true, look.NavigationBackground)
 	case RoleDigit, RoleZoneLabel, RoleWorld, RoleDate:
@@ -278,6 +284,25 @@ func (scene Scene) ClockImage(renderer *render.Renderer, shown Tile, now time.Ti
 	}
 
 	return renderer.RenderClockSecondDigit(figure, shown.Figure < ClockFigures-1)
+}
+
+// rowsWorth is how many rows a list of pages takes, one even when empty.
+func (scene Scene) rowsWorth(pages []int) int {
+	columns := scene.Grid.Columns()
+
+	return max((len(pages)+columns-1)/columns, 1)
+}
+
+// pageAt is the page in a column of a list's row at the scene's turn, if it
+// reaches that far. A list with fewer rows' worth than the turn starts again
+// from its first, so one that fits its row never moves.
+func (scene Scene) pageAt(pages []int, column int) (int, bool) {
+	at := scene.Turn%scene.rowsWorth(pages)*scene.Grid.Columns() + column
+	if at >= len(pages) {
+		return 0, false
+	}
+
+	return pages[at], true
 }
 
 // tileAt is what a key holds in a row.
@@ -366,10 +391,10 @@ func clockRowTileAt(row int, column int, hasClock bool) Tile {
 	}
 }
 
-// pagesRowTile: the regular pages, from the first.
+// pagesRowTile: the regular pages, from where the row has been paged to.
 func (scene Scene) pagesRowTile(position layout.Position) Tile {
-	if position.Column < len(scene.Regular) {
-		return Tile{Role: RolePage, PageIndex: scene.Regular[position.Column], Zone: LocalZone, Figure: 0}
+	if pageIndex, reached := scene.pageAt(scene.Regular, position.Column); reached {
+		return Tile{Role: RolePage, PageIndex: pageIndex, Zone: LocalZone, Figure: 0}
 	}
 
 	return tile(RoleEmpty)
@@ -377,17 +402,17 @@ func (scene Scene) pagesRowTile(position layout.Position) Tile {
 
 // screensRowTile: the app screens, from where the row has been paged to.
 func (scene Scene) screensRowTile(position layout.Position) Tile {
-	if at := scene.ScreenOffset + position.Column; at < len(scene.ScreenPages) {
-		return Tile{Role: RoleScreen, PageIndex: scene.ScreenPages[at], Zone: LocalZone, Figure: 0}
+	if pageIndex, reached := scene.pageAt(scene.ScreenPages, position.Column); reached {
+		return Tile{Role: RoleScreen, PageIndex: pageIndex, Zone: LocalZone, Figure: 0}
 	}
 
 	return tile(RoleEmpty)
 }
 
 // pagingRowTile: the paging tiles in their corners, when there are more
-// screens than a row holds.
+// pages or screens than a row holds.
 func (scene Scene) pagingRowTile(position layout.Position) Tile {
-	if len(scene.ScreenPages) > scene.Grid.Columns() {
+	if scene.Turns() > 1 {
 		switch position {
 		case scene.Grid.BackPosition():
 			return tile(RolePrevious)

@@ -361,7 +361,7 @@ func (state *loopState) handle(runContext context.Context, received any) {
 
 func (state *loopState) applyConfiguration(runContext context.Context, configuration config.Configuration) {
 	state.configurationGeneration++
-	showingName := state.regularPageName()
+	showingName, showingScreen := state.regularPageName(), state.screenName()
 	state.iconFiles, state.appIcons = map[string]image.Image{}, map[string]image.Image{}
 	state.pages = make([][]configuredKey, 0, len(configuration.Pages))
 	state.pageNames = nil
@@ -395,13 +395,7 @@ func (state *loopState) applyConfiguration(runContext context.Context, configura
 
 	state.wantBadges(configuration)
 
-	// A reload keeps the app screen showing while the application still has
-	// it, or its first screen while it has one.
-	if screens := state.appScreens[state.appScreen]; len(screens) == 0 {
-		state.appScreen = ""
-	} else if state.appScreenAt >= len(screens) {
-		state.appScreenAt = 0
-	}
+	state.keepScreen(showingScreen)
 
 	if state.hasConfiguration {
 		state.paging = state.paging.Resize(len(state.regular))
@@ -441,6 +435,39 @@ func (state *loopState) regularPageName() string {
 	}
 
 	return state.pageNames[state.paging.Current()]
+}
+
+// screenName is the name of the app screen showing, or empty while none is.
+func (state *loopState) screenName() string {
+	screens := state.appScreens[state.appScreen]
+	if state.appScreenAt >= len(screens) {
+		return ""
+	}
+
+	return state.allPageNames[screens[state.appScreenAt]]
+}
+
+// keepScreen keeps the app screen showing through a reload, by its name as a
+// regular page is, or else the one in its place, or else the application's
+// first. An application left with no screens goes back to the regular page.
+func (state *loopState) keepScreen(name string) {
+	screens := state.appScreens[state.appScreen]
+	if len(screens) == 0 {
+		state.appScreen = ""
+
+		return
+	}
+
+	if state.appScreenAt >= len(screens) {
+		state.appScreenAt = 0
+	}
+
+	names := make([]string, 0, len(screens))
+	for _, pageIndex := range screens {
+		names = append(names, state.allPageNames[pageIndex])
+	}
+
+	state.appScreenAt = foundOnce(names, name, state.appScreenAt)
 }
 
 // foundOnce is where a name is among the names, so pages reordered in the
@@ -725,6 +752,9 @@ func (state *loopState) disconnect(runContext context.Context, reason string) {
 	state.deckGeneration++
 	state.releaseAllPressed()
 	clear(state.held)
+	// A key held as the deck went is never let go on it, so its hold is
+	// forgotten rather than acted on by the next deck's key in its place.
+	clear(state.holds.pending)
 	state.closeDashboard()
 	state.options.Counters.Increment("deck.disconnects")
 	state.logState(runContext, stateDisconnected, slog.String("reason", reason))

@@ -6,7 +6,8 @@
 // numbered as it is carried over them, and opens its own form there. Nothing is saved until that
 // form is. While anything is carried the grid is marked "placing", and the
 // stylesheet crosses each key and paging tile to say it cannot be replaced
-// this way. The grid's empty tiles stay the way to add a key from the keyboard.
+// this way. The grid's empty tiles stay the way to add a key, or a group that
+// fits, from the keyboard.
 
 import { openKeyDialog } from "./dialog";
 import { closeOtherDrawers } from "./drawers";

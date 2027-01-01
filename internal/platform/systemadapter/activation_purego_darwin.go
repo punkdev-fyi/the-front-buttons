@@ -121,7 +121,11 @@ func (activator pureApplicationActivator) ActivateApplication(
 		return fmt.Errorf("%w: %w", ErrBridgeUnavailable, bindError)
 	}
 
-	process := firstRunningProcess(identifier, messages.processIdentifier)
+	process, nameError := runningProcessNamed(identifier, messages.processIdentifier)
+	if nameError != nil {
+		return nameError
+	}
+
 	if process == 0 {
 		return fmt.Errorf("%w: %s", platform.ErrApplicationNotRunning, identifier)
 	}
@@ -162,6 +166,37 @@ func activateThroughAppKit(messages activationMessages, process int32) {
 		application := messages.applicationClass.Send(messages.withProcess, process)
 		application.Send(messages.activate, uint(0))
 	})
+}
+
+// runningProcessNamed is the process of the first running application an
+// identifier names, or 0 if none is running: by bundle identifier, or else by
+// name, as the launcher and the quitter read it.
+func runningProcessNamed(identifier string, processIdentifier objc.SEL) (int32, error) {
+	target := MacOSQuitTarget(identifier)
+	if target.Name == "" {
+		return 0, nil
+	}
+
+	if target.ByBundle {
+		return firstRunningProcess(target.Name, processIdentifier), nil
+	}
+
+	messages, bindError := quitBinding()
+	if bindError != nil {
+		return 0, fmt.Errorf("%w: %w", ErrBridgeUnavailable, bindError)
+	}
+
+	var process int32
+
+	objcbridge.WithAutoreleasePool(func() {
+		eachQuitCandidate(messages, target, func(application objc.ID) {
+			if process == 0 {
+				process = objc.Send[int32](application, processIdentifier)
+			}
+		})
+	})
+
+	return process, nil
 }
 
 // firstRunningProcess is the process of the first running application with

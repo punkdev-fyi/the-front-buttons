@@ -32,7 +32,8 @@ Nothing listens on any other interface, so no other machine can reach it.
   cannot send the token anywhere else (`internal/platform/credentials.go`,
   `CredentialHost`). Redirects to another domain drop the token (Go's
   `net/http`).
-- **Mural's API**, for the Mural keys only: its token endpoint,
+- **Mural's API**, for the Mural keys only, following no redirect, since one would
+  send the sign in's secrets on: its token endpoint,
   `https://app.mural.co/api/public/v1/authorization/oauth2/token`, sent the
   code Mural returns, or the stored refresh token, with the client ID and
   secret of the person's own Mural app (`internal/muralapi/client.go`); and,
@@ -187,10 +188,16 @@ refuses the token and fails if the token reaches the log.
 
 ## The log
 
-It records the configuration file's path, key kinds and positions, application
-identifiers and the badges keys show, icon file names, credential names, reason categories, and the
-editor's request method and path without query. It never records a URL, an ID,
-a secret, a request body or what a key typed.
+It records the paths of the configuration file and state folder, key kinds and
+positions, application identifiers and the badges keys show, icon file names,
+credential names, reason categories, the editor's own address, and its request
+method and path without query. It never records an address a key opens, an ID
+from a link, a secret, a request body or what a key typed.
+
+It goes to standard error too only when the daemon is run from a terminal. On
+macOS the login agent sends standard error to `launchd.log` in the state folder,
+so that holds only what a crash prints. The daemon makes it mode 0600 as it
+starts, and empties it when it is over 1 MiB.
 
 ## Trust boundaries
 

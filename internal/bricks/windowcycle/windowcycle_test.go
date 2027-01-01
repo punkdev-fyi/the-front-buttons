@@ -2,7 +2,6 @@ package windowcycle_test
 
 import (
 	"context"
-	"slices"
 	"testing"
 
 	"github.com/TheScottBot/the-front-buttons/internal/brick"
@@ -70,8 +69,13 @@ func TestWindowCycle_KeysMoveThroughTheJetBrainsIDEs(t *testing.T) {
 		}
 
 		group := cycler.groups[0]
-		if group.Prefix != "com.jetbrains." || !slices.Contains(group.Excluded, "com.jetbrains.toolbox") {
-			t.Errorf("%s: want the JetBrains IDEs without Toolbox, got %+v", kindName, group)
+		for identifier, want := range map[string]bool{
+			"com.jetbrains.goland": true, "com.jetbrains.toolbox": false, "com.google.android.studio": true,
+			"com.google.Chrome": false, "": false,
+		} {
+			if group.Holds(identifier) != want {
+				t.Errorf("%s: want %q in the group: %t, got %+v", kindName, identifier, want, group)
+			}
 		}
 	}
 

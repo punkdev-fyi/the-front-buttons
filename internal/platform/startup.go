@@ -10,7 +10,8 @@ import (
 // starts it at login; KeepAlive with SuccessfulExit false restarts it after a
 // crash but leaves it stopped after a clean shutdown; ProcessType Interactive
 // lifts the background throttling, because key presses must feel immediate.
-// Output from before the daemon's own log opens goes to logPath.
+// What a crash prints, and output from before the daemon's own log opens, goes
+// to logPath.
 func LaunchAgentPlist(binaryPath string, logPath string) string {
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -55,7 +56,9 @@ func escapeXML(text string) string {
 // (evaluation, TE10). It runs in the user's own interactive session at least
 // privilege, which Microsoft documents a non administrator may register for
 // their own account without a password; it runs on battery, has no time limit,
-// and never starts a second copy.
+// and never starts a second copy. After a failure Task Scheduler tries again
+// each minute, the soonest it allows, up to ten times; a clean stop is not a
+// failure.
 //
 // It has no XML declaration: Register-ScheduledTask hands the text to Task
 // Scheduler as UTF-16, which refuses a document that declares UTF-8 ("unable
@@ -85,6 +88,10 @@ func ScheduledTaskXML(binaryPath string, userID string) string {
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Enabled>true</Enabled>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>10</Count>
+    </RestartOnFailure>
   </Settings>
   <Actions Context="Author">
     <Exec>

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -868,5 +869,69 @@ func TestClient_SaysWhyMuralRefusedTheTimer(t *testing.T) {
 	unsentFailure := unsent.AddTime(t.Context(), "../users", time.Minute)
 	if !errors.Is(unsentFailure, murals.ErrNotFound) || len(fake.requests) != 0 {
 		t.Errorf("want a mural ID that is not one never sent, got %v", unsentFailure)
+	}
+}
+
+// TestClient_FollowsNoRedirect: a redirect would send the sign in's secrets,
+// or the board's token, wherever it pointed, so it is an answer like any
+// other, refused, and nothing is sent on.
+func TestClient_FollowsNoRedirect(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		var followed atomic.Int64
+
+		elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed.Add(1) }))
+		t.Cleanup(elsewhere.Close)
+
+		mural := httptest.NewServer(http.RedirectHandler(elsewhere.URL+"/taken", status))
+		t.Cleanup(mural.Close)
+
+		store := testsupport.NewCredentialStoreTestDouble()
+		setUp(t, store)
+
+		client := muralapi.NewClientAt(mural.Client(), store, mural.URL, time.Now)
+
+		connectError := client.Connect(t.Context(), "code-1", redirectURI)
+		if !errors.Is(connectError, murals.ErrRefused) || followed.Load() != 0 {
+			t.Errorf("signing in, %d: want it refused and not followed, got %v after %d requests elsewhere",
+				status, connectError, followed.Load())
+		}
+
+		requireNoSecret(t, connectError)
+	}
+
+	_, client := newTimerFake(t, http.StatusTemporaryRedirect)
+
+	_, countError := client.CountStickyNotes(t.Context(), "team.1712345678901", "")
+	if !errors.Is(countError, murals.ErrRefused) {
+		t.Errorf("reading a board: want a redirect refused, got %v", countError)
+	}
+}
+
+// TestClient_ReadsALargeBoard_AndSaysWhenOneIsTooLarge: a page of long notes
+// runs well past the size of a token's answer and is counted; one past the
+// limit is unreachable rather than read cut short.
+func TestClient_ReadsALargeBoard_AndSaysWhenOneIsTooLarge(t *testing.T) {
+	t.Parallel()
+
+	board := func(textLength int) string {
+		return `{"value":[{"id":"a","type":"sticky note","text":"` + strings.Repeat("x", textLength) + `"}]}`
+	}
+
+	const mebibyte = 1 << 20
+
+	_, client := newTimerFakeAnswering(t, board(3*mebibyte))
+
+	count, countError := client.CountStickyNotes(t.Context(), "team.1712345678901", "")
+	if countError != nil || count != 1 {
+		t.Errorf("3 MiB: want 1 note, got %d (%v)", count, countError)
+	}
+
+	_, client = newTimerFakeAnswering(t, board(4*mebibyte))
+
+	_, tooLarge := client.CountStickyNotes(t.Context(), "team.1712345678901", "")
+	if !errors.Is(tooLarge, murals.ErrUnreachable) || !strings.Contains(fmt.Sprint(tooLarge), "too large") {
+		t.Errorf("past 4 MiB: want it unreachable as too large, got %v", tooLarge)
 	}
 }

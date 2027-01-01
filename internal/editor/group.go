@@ -13,7 +13,8 @@ import (
 
 // A group is several keys placed at once, from the bricks drawer's drawers by
 // size, set up in one form whose parts can be put in any order (evaluation,
-// deck testing). Its size is written width by height: the 1x2 and 1x3 run down
+// deck testing), or from an empty tile's own form, which offers the groups that
+// fit from there. Its size is written width by height: the 1x2 and 1x3 run down
 // a column, the author's D&D session, a D&D Beyond sheet and a Roll20 campaign
 // and a Discord channel for the 1x3; the 2x2 and the 4x1 are Spotify, the
 // album, play or pause, and the previous and next tracks; the 2x1 is the
@@ -199,6 +200,9 @@ type groupView struct {
 	Size          string
 	Parts         []groupPartView
 	Errors        []string
+	// NotHere says, above the parts, that the group does not run on this
+	// machine, and why; empty where it runs.
+	NotHere string
 }
 
 // groupAt is where a group goes and what it is.
@@ -422,6 +426,47 @@ func (pages *pageHandlers) renderGroup(
 	pages.renderGroupForm(writer, request, status, placement, order, form, general, nil)
 }
 
+// groupOption is one group an empty tile's form offers.
+type groupOption struct {
+	Name  string
+	Label string
+}
+
+// groupOptions are the groups that fit with a form's empty tile as their top
+// left, the page's own application's first; none for a tile holding a key.
+func (pages *pageHandlers) groupOptions(context keyContext) []groupOption {
+	if context.hasKey || context.pageIndex < 0 || context.pageIndex >= len(context.destinationPages) {
+		return nil
+	}
+
+	page := context.destinationPages[context.pageIndex]
+
+	var options []groupOption
+
+	for _, group := range append(pages.appGroupViews(page), pages.fixedGroupViews()...) {
+		covered := make([]config.Key, 0, group.Width*group.Height)
+
+		for index := range group.Width * group.Height {
+			covered = append(covered, config.Key{
+				Position: positionOf(context.position, group.Width, index), Kind: "", Parameters: nil, Preset: nil,
+			})
+		}
+
+		if checkGroupTiles(page, pages.options.Grid, covered) != nil {
+			continue
+		}
+
+		label := group.Label
+		if group.Size != "" {
+			label = group.Size + " " + label
+		}
+
+		options = append(options, groupOption{Name: group.Name, Label: label})
+	}
+
+	return options
+}
+
 // renderGroupForm shows the form: each part's label, icon and its preset's
 // own details, named for the part, filled from a refused form or with the
 // part's first label and icon.
@@ -447,6 +492,7 @@ func (pages *pageHandlers) renderGroupForm(
 		Size:          placement.size,
 		Parts:         make([]groupPartView, 0, len(order)),
 		Errors:        general,
+		NotHere:       pages.groupNotHere(order),
 	}
 
 	for index, partName := range order {

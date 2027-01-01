@@ -181,7 +181,7 @@ func TestEditor_AppScreenKeepsItsIconTile(t *testing.T) {
 	}
 
 	grouped := harness.post(t, "/group", url.Values{
-		pageField: {golandScreenIndex}, rowField: {"0"}, columnField: {"0"}, sizeField: {"jetbrains.run"},
+		pageField: {golandScreenIndex}, rowField: {"0"}, columnField: {"0"}, sizeField: {golandRunGroup},
 		orderField: golandRunParts,
 	})
 	if grouped.Code == http.StatusSeeOther || !strings.Contains(grouped.Body.String(), "application&#39;s icon") {
@@ -211,7 +211,7 @@ func TestEditor_OffersAnAppsBricksOnItsScreenOnly(t *testing.T) {
 	requireBody(t, screenForm, `value="`+golandBuildType+`"`)
 
 	for _, path := range []string{"/page?page=0", "/key?page=0&row=2&column=2"} {
-		refuseBody(t, harness.get(t, path).Body.String(), golandBuildType, "jetbrains.run")
+		refuseBody(t, harness.get(t, path).Body.String(), golandBuildType, golandRunGroup)
 	}
 
 	// An app's brick asked for by name on another page is refused.
@@ -234,7 +234,7 @@ func TestEditor_PlacesAnAppGroup(t *testing.T) {
 	}
 
 	response := harness.post(t, "/group", url.Values{
-		pageField: {golandScreenIndex}, rowField: {"1"}, columnField: {"2"}, sizeField: {"jetbrains.run"},
+		pageField: {golandScreenIndex}, rowField: {"1"}, columnField: {"2"}, sizeField: {golandRunGroup},
 		orderField: {golandRunParts[1], golandRunParts[0], golandRunParts[2], golandRunParts[3]},
 	})
 	if response.Code != http.StatusSeeOther {

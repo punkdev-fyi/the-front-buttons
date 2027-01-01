@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"time"
@@ -209,9 +208,9 @@ func (client *Client) send(
 
 	defer func() { _ = response.Body.Close() }()
 
-	answer, readError := io.ReadAll(io.LimitReader(response.Body, maximumResponseBytes))
+	answer, readError := readAnswer(response.Body, maximumBoardBytes)
 	if readError != nil {
-		return 0, nil, fmt.Errorf("%w: reading the answer", murals.ErrUnreachable)
+		return 0, nil, readError
 	}
 
 	return response.StatusCode, answer, nil

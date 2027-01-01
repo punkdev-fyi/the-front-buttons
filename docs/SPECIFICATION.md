@@ -10,7 +10,7 @@ Identifiers: phases TE1 to TE10, decisions TD1 to TD13, findings TF1 onward
 ## The contract's files
 
 These are read together, as one specification. Where two disagree, the newer says
-what it replaces; section 8 lists what the files below replace in this one.
+what it replaces; section 9 lists what the files below replace in this one.
 
 | File | Holds |
 |---|---|
@@ -443,7 +443,7 @@ Logs carry brick kind, page and position, never URLs (they can contain chat part
 | Toolchain, golangci-lint and dependency versions | Tooling | Plan, datum 0.13 | No |
 | Reference implementations exist at the exact paths in the datum | Plan | Plan | No |
 
-## 8. Amendments, 1 January 2027
+## 9. Amendments, 1 January 2027
 
 The files beside this one were written from what the software does, as everything
 in them was built before it was specified. The sections above stay as the record
@@ -457,10 +457,13 @@ of the first version. These statements in them no longer hold:
 | 2, Package layout | The listed packages, hidtransport being the only cgo package | More packages exist. The rules on who may depend on whom still hold, and operating system code may also be in `internal/platform/objcbridge` |
 | 2, Brick framework | The brick reference is generated into `README.md` | It is generated into `docs/BRICKS.md` |
 | 2, Bricks in scope | `pipeline_status` opens the latest failing run | It opens the newest run, the one it shows (SPECIFICATION_KEYS.md, 6) |
-| 2, Editor | A token for each launch guards changes | Every page also needs a session, and the port stays the same (SPECIFICATION_EDITOR.md, 1) |
+| 1, Settled, and 2, Layout | The corner keys page back and forward on every page | On an application's only screen they leave it, and with several they page between them. The dashboard's page its rows (SPECIFICATION_DECK.md, 3 and 4) |
+| 2, Editor, and 8 | A token for each launch guards changes | The token is kept across restarts, every page also needs a session, and the port stays the same (SPECIFICATION_EDITOR.md, 1) |
 | 3, TD3 | A Go wrapper over hidapi | The system's own HID calls (SPECIFICATION_SYSTEM.md, 1) |
 | 4, Experiment 4, and TE1 | Build with cgo, on runners with a C toolchain | Build with cgo off |
 | 5, TE6 | The adapter chosen by TD3 | As TD3 above |
+| 7 | Logs go to standard error and a file, and never hold an address | Standard error only from a terminal, and what may be logged is listed (SPECIFICATION_SYSTEM.md, 6) |
+| 8 | Secrets are in the system's credential store only | The editor's own token is in a private file (SPECIFICATION_SYSTEM.md, 3) |
 
 ### Findings
 
@@ -473,3 +476,43 @@ Found while writing these files:
 | TF15 | `mural_voting` accepts `votes: 0` and gives three votes, where 0 reads as none | The field's bounds in `docs/BRICKS.md` | Open |
 | TF16 | The changelog for 0.1.0 says a key held for half a second flashes in the editor, and lists Roll20 as having no preset | `web/live.ts`; the `roll20_campaign` preset | The software is right. The changelog is history and is left as it was |
 | TF17 | Quitting an application, moving between JetBrains windows and finding the Dock could miss a running application: macOS now and then answers, for a millisecond or two, that running applications do not exist | 11 of about 20,000 listings on the arm64 Mac, 1 January 2027, returned 53 to 110 of about 118 applications | Fixed: a process with no answer is asked about again, and an empty lookup by bundle identifier is checked against the full list |
+
+## 10. Amendments after review, 1 January 2027
+
+A review read the files above against the software. Where the software was wrong it
+was mended to match them, and the findings below say how. Where the files were
+wrong, or said nothing, they were corrected in place:
+
+| File | It said | Now |
+|---|---|---|
+| SPECIFICATION_SYSTEM.md, 2 | A page's `keys` may be left out | They are required, and may be empty |
+| SPECIFICATION_SYSTEM.md, 3 | Nothing of the editor's token, or of redirects | The token's file is allowed for, and a redirect from Mural is not followed |
+| SPECIFICATION_SYSTEM.md, 6 | No address or ID is logged | What is logged, and what never is, is listed. The log goes to standard error only from a terminal |
+| SPECIFICATION_SYSTEM.md, 7 | The daemon restarts after a failure | How each system does it |
+| SPECIFICATION_DECK.md, 4 | Only app screens page on the dashboard | Regular pages do too |
+| SPECIFICATION_DECK.md, 5 | Every key is drawn pressed | All but the dashboard's, and the press that turns the keys back on |
+| SPECIFICATION_DECK.md, 6 | Nothing of a long badge, or of badges without permission | Eight characters, and `permission` |
+| SPECIFICATION_KEYS.md, 5 and 7 | Nothing of Spotify's permission, or of a large board | The Automation permission, and answers up to 4 MiB |
+| SPECIFICATION_EDITOR.md, 3 and 4 | Nothing of groups, or of how many pages may follow the deck | The groups, how they are placed, and four pages |
+
+### Findings
+
+Each was a fault in the software, found by the review and fixed the same day with a
+test that failed first:
+
+| ID | Finding |
+|---|---|
+| TF18 | A key held as the deck was unplugged acted later, when the key in its place was let go |
+| TF19 | The client for Mural followed redirects, so one could have taken the sign in's secrets elsewhere |
+| TF20 | Every log line also went to `launchd.log`, which was never emptied |
+| TF21 | Answers from Mural over 64 KiB were cut short and then refused, so a busy board's notes could not be counted |
+| TF22 | Windows had no instruction to restart the daemon after a failure |
+| TF23 | A key showing a badge neither asked for Accessibility nor said it was missing |
+| TF24 | The brightness and a reset were sent once, not three times |
+| TF25 | An application given by name could not be brought forward on macOS |
+| TF26 | The dashboard showed only the first eight regular pages |
+| TF27 | The JetBrains window keys passed over Android Studio |
+| TF28 | A reload kept an app screen by its place in the order, not by its name |
+| TF29 | A shortcut's own label named punctuation keys, such as ⌘LeftBracket |
+| TF30 | A group could be placed only by dragging, and was not marked where its keys do not work |
+| TF31 | Icons that could not be drawn, and configuration reloads, were not counted |

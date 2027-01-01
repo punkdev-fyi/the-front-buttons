@@ -13,23 +13,23 @@ import (
 // The page dashboard on the deck: holding a page marker, as long as an app key
 // is held for its screen, opens it in place of the page, laid out and drawn by
 // the dashboard package. Pressing a page or screen shows it, the top left key
-// goes back, the paging tiles move the screens along and the world icon
+// goes back, the paging tiles move the pages and screens along and the world icon
 // switches between the pages and the world clocks. The dashboard stays until a
 // key is pressed, and a new configuration or a deck let go closes it.
 
 // dashboardState is the dashboard while it is open: the page its marker was
-// held on and the marker's place among that page's keys, how far the screens
-// row has been paged along, which view is showing, the clock's ticking, to be
+// held on and the marker's place among that page's keys, which row's worth of
+// pages and screens the paging tiles have turned to, which view is showing, the clock's ticking, to be
 // stopped, and the figure drawn on each clock key, so a tick draws only
 // those that change.
 type dashboardState struct {
-	open         bool
-	fromPage     int
-	markerBrick  int
-	screenOffset int
-	view         dashboard.View
-	stop         chan struct{}
-	drawn        map[int]string
+	open        bool
+	fromPage    int
+	markerBrick int
+	turn        int
+	view        dashboard.View
+	stop        chan struct{}
+	drawn       map[int]string
 }
 
 // holdsLong reports whether a key waits to see whether it is held: an app
@@ -45,9 +45,10 @@ func (state *loopState) holdsLong(pageIndex int, brickIndex int) bool {
 func (state *loopState) openDashboard(runContext context.Context, pageIndex int, brickIndex int) {
 	state.closeDashboard()
 	state.dashboard = dashboardState{
-		open: true, fromPage: pageIndex, markerBrick: brickIndex, screenOffset: 0, view: dashboard.PagesView,
+		open: true, fromPage: pageIndex, markerBrick: brickIndex, turn: 0, view: dashboard.PagesView,
 		stop: state.startClock(runContext), drawn: map[int]string{},
 	}
+	state.dashboard.turn = state.scene().OpeningTurn()
 	state.repaintAll(runContext)
 }
 
@@ -63,7 +64,7 @@ func (state *loopState) closeDashboard() {
 // closedDashboard is the dashboard while it is not open.
 func closedDashboard() dashboardState {
 	return dashboardState{
-		open: false, fromPage: 0, markerBrick: 0, screenOffset: 0, view: dashboard.PagesView, stop: nil, drawn: nil,
+		open: false, fromPage: 0, markerBrick: 0, turn: 0, view: dashboard.PagesView, stop: nil, drawn: nil,
 	}
 }
 
@@ -71,7 +72,7 @@ func closedDashboard() dashboardState {
 func (state *loopState) scene() dashboard.Scene {
 	return dashboard.Scene{
 		Grid: state.grid, View: state.dashboard.view, FromPage: state.dashboard.fromPage,
-		Regular: state.regular, ScreenPages: state.screenPages, ScreenOffset: state.dashboard.screenOffset,
+		Regular: state.regular, ScreenPages: state.screenPages, Turn: state.dashboard.turn,
 		Zones: state.zones,
 	}
 }
@@ -116,7 +117,7 @@ func (state *loopState) paintDashboard(runContext context.Context) {
 }
 
 // pressDashboard does what a dashboard key does: back puts the page back, a
-// page or screen is shown, and the paging tiles move the screens along.
+// page or screen is shown, and the paging tiles move the pages and screens along.
 func (state *loopState) pressDashboard(runContext context.Context, keyIndex int) {
 	scene := state.scene()
 
@@ -145,8 +146,7 @@ func (state *loopState) pressDashboard(runContext context.Context, keyIndex int)
 			step = -1
 		}
 
-		columns, rows := state.grid.Columns(), scene.ScreenRows()
-		state.dashboard.screenOffset = ((state.dashboard.screenOffset/columns + step + rows) % rows) * columns
+		state.dashboard.turn = (scene.Turn + step + scene.Turns()) % scene.Turns()
 	case dashboard.RoleWorld:
 		state.dashboard.view = dashboard.WorldView - state.dashboard.view
 	case dashboard.RoleEmpty, dashboard.RoleReserved, dashboard.RoleDigit, dashboard.RoleZoneLabel,

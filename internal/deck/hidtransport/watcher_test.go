@@ -76,6 +76,25 @@ func TestWatcher_ReportsAWriteFailingEveryAttempt_AsDisconnected(t *testing.T) {
 	}
 }
 
+func TestWatcher_RetriesATransientFeatureReportFailure_ThenReportsDisconnected(t *testing.T) {
+	t.Parallel()
+
+	for failures, want := range map[int]error{
+		hidtransport.WriteAttempts - 1: nil, hidtransport.WriteAttempts: deck.ErrDisconnected,
+	} {
+		fake := hidtransport.NewFakeDriver(fakeDeck())
+		device := openFakeDeck(t, fake)
+
+		fake.FailFeatures(failures)
+
+		sendError := device.SendFeatureReport([]byte{0x03})
+		if !errors.Is(sendError, want) || fake.FeatureCalls() != hidtransport.WriteAttempts {
+			t.Errorf("%d failures: want %v after %d calls, got %v after %d",
+				failures, want, hidtransport.WriteAttempts, sendError, fake.FeatureCalls())
+		}
+	}
+}
+
 func TestWatcher_ReportsEveryCallOnARemovedDevice_AsDisconnected(t *testing.T) {
 	t.Parallel()
 
