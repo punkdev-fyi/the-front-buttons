@@ -19,7 +19,7 @@ what it replaces; section 9 lists what the files below replace in this one.
 | [SPECIFICATION_KEYS.md](SPECIFICATION_KEYS.md) | Every key kind and preset |
 | [SPECIFICATION_APP_KEYS.md](SPECIFICATION_APP_KEYS.md) | The keys of JetBrains IDEs, GitKraken, Claude, ChatGPT and VS Code |
 | [SPECIFICATION_EDITOR.md](SPECIFICATION_EDITOR.md) | The editor |
-| [SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md) | purego and the system's libraries, the configuration file, secrets, the network, the log, installing and the application's icon |
+| [SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md) | purego and the system's libraries, the configuration file, secrets, the network, the log, installing, the application's icon and the Thyme theme |
 
 ## What this specification is not
 
@@ -532,3 +532,14 @@ Packaging it for other people stays out of scope, as TE10 says.
 macOS keeps permissions by application, so the first install of this kind needs
 Accessibility, and control of Spotify, allowed once more. Later installs signed with
 the same certificate keep them.
+
+## 12. Amendments, 1 January 2027: the Thyme theme's own module
+
+The theme now has a repository and releases of its own. Its colours were copied into
+this project by hand, and are now taken from its Go module. No colour changed.
+
+| File | Added |
+|---|---|
+| SPECIFICATION_SYSTEM.md, 9 | The module, its version, and which colours come from it |
+| SPECIFICATION_DECK.md, 4 | Where the clocks' colours come from |
+| SPECIFICATION_EDITOR.md, 6 | Where the dark look's colours come from |

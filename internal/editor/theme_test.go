@@ -1,6 +1,7 @@
 package editor_test
 
 import (
+	"fmt"
 	"maps"
 	"math"
 	"net/http"
@@ -9,23 +10,26 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	thyme "github.com/punkdev-fyi/thyme-theme"
 )
 
 // The editor follows the system's light or dark setting. Light is the punk
-// palette; dark is Thyme's: its panel, its pink time text and outline
-// (github.com/TheScottBot/Thyme, internal/theme). Every rule names a colour
+// palette; dark takes its page, text, rule and two accents from the Thyme theme
+// (github.com/punkdev-fyi/thyme-theme), and the rest are its own. Every rule names a colour
 // role, never a palette colour, so the dark palette reaches all of them, and
 // each role pair a person reads meets WCAG AA in both (engineering datum 0.16).
 
 // The colour roles the tests check, named once.
 const (
-	pageRole      = "page"
-	textRole      = "text"
-	blockRole     = "block"
-	highlightRole = "highlight"
-	fieldRole     = "field"
-	ruleRole      = "rule"
-	accentRole    = "accent"
+	pageRole           = "page"
+	textRole           = "text"
+	blockRole          = "block"
+	highlightRole      = "highlight"
+	fieldRole          = "field"
+	ruleRole           = "rule"
+	accentRole         = "accent"
+	onBlockAccent2Role = "on-block-accent-2"
 )
 
 // The WCAG AA minimums: text, and the parts of a control such as its focus.
@@ -64,7 +68,14 @@ func TestStylesheet_FollowsTheSystemIntoThymesDarkPalette(t *testing.T) {
 
 	_, dark := stylesheetPalettes(t)
 
-	for role, want := range map[string]string{pageRole: "#12131c", textRole: "#f894f8", ruleRole: "#f59ef3"} {
+	for role, packed := range map[string]uint32{
+		pageRole:           thyme.PanelFill,
+		textRole:           thyme.PrimaryText,
+		ruleRole:           thyme.OutlineColour,
+		accentRole:         thyme.DividerColour,
+		onBlockAccent2Role: thyme.DimText,
+	} {
+		want := fmt.Sprintf("#%06x", packed)
 		if got := dark.resolve(t, role); got != want {
 			t.Errorf("dark %s role: want Thyme's %s, got %s", role, want, got)
 		}
@@ -79,7 +90,7 @@ func TestStylesheet_EveryRolePairMeetsContrastInBothPalettes(t *testing.T) {
 		{textRole, pageRole},
 		{"on-block", blockRole},
 		{"on-block-accent", blockRole},
-		{"on-block-accent-2", blockRole},
+		{onBlockAccent2Role, blockRole},
 		{textRole, highlightRole},
 		{textRole, "notice"},
 		{textRole, fieldRole},

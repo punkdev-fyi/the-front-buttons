@@ -154,3 +154,30 @@ cgo off.
   the tile. tfii's icon is made the same way, so the two read as a pair.
 - **MUST** be drawn afresh at each size macOS asks for, from 16 to 1024 pixels, rather
   than scaled from one picture, so that its edges stay sharp.
+
+## 9. The Thyme theme
+
+The colours shared with Thyme, tfii and the other punkdev tools come from one place,
+[thyme-theme](https://github.com/punkdev-fyi/thyme-theme), so they cannot drift apart.
+
+- **MUST** take them from the Go module `github.com/punkdev-fyi/thyme-theme`, package
+  `thyme`, at version 1.1.0. The version is named because the theme's own
+  specification asks every tool that uses it to say which it uses.
+- **MUST** use `PanelFill`, `PrimaryText` and `OutlineColour` for the clock keys, tfii's icon
+  and the application's icon, and `DimText` for the clocks' labels.
+- **MUST** hold the editor's dark look to the same module:
+
+| Role | From the theme |
+|---|---|
+| `page` | `PanelFill` |
+| `text` | `PrimaryText` |
+| `rule` | `OutlineColour` |
+| `accent` | `DividerColour` |
+| `on-block-accent-2` | `DimText` |
+
+- The editor's other dark colours, and its light look, are its own and not part of
+  the theme.
+- **MUST NOT** fetch the theme while running. It is built in, and the module's checksum is
+  checked when it is downloaded to build.
+
+Checked by: a test that reads the editor's stylesheet against the module.

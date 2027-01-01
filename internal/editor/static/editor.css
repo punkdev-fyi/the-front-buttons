@@ -1630,9 +1630,10 @@ label[for$="-picker"] {
 }
 
 /*
- * Dark, when the system asks for it or the switch chooses it: the author's
- * Thyme clock. Its near black panel, its pink time text and outline, and lilac
- * for the quieter parts, with the tilts straightened and the heading's misprint
+ * Dark, when the system asks for it or the switch chooses it: the Thyme
+ * theme (github.com/punkdev-fyi/thyme-theme). The page, text, rule, accent and
+ * on-block-accent-2 are its colours, which a test holds to its module; the rest
+ * are this editor's own, with the tilts straightened and the heading's misprint
  * softened to a glow. Every text pair still meets WCAG AA (ink pink on the
  * panel is 9.3 to 1). The two blocks hold the same palette; a test keeps them
  * so. A chosen light outranks the system's dark.

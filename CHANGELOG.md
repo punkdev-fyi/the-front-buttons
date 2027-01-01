@@ -7,6 +7,12 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ## Unreleased
 
+### Changed
+
+- The colours shared with Thyme and tfii come from the Thyme theme's own Go module,
+  `github.com/punkdev-fyi/thyme-theme` 1.1.0, in place of copies typed here. Nothing
+  looks different.
+
 ## 0.2.0 - 2027-01-01
 
 macOS is reached without cgo, and Mural boards can be run from the deck. No author

@@ -7,6 +7,8 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+
+	thyme "github.com/punkdev-fyi/thyme-theme"
 )
 
 // ErrBadColour reports a colour not written #RRGGBB.
@@ -53,14 +55,14 @@ const (
 	errorPacked                = 0xff7b72
 )
 
-// The colours of Thyme, the author's clock, from its theme, which the
-// author's other apps share: its panel's near black violet, its primary text's
-// neon violet, and its outline's violet. The clock keys and tfii's icon both
-// take them from here, so the two cannot drift apart.
+// The Thyme theme's colours, which the author's other apps share, from its own
+// module (SPECIFICATION_SYSTEM.md, section 9): its panel's near black violet,
+// its primary text's neon violet, and its outline's violet. The clock keys,
+// tfii's icon and the application's all take them from here.
 const (
-	thymePanelPacked   = 0x12131c
-	thymeTextPacked    = 0xf894f8
-	thymeOutlinePacked = 0xf59ef3
+	thymePanelPacked   = thyme.PanelFill
+	thymeTextPacked    = thyme.PrimaryText
+	thymeOutlinePacked = thyme.OutlineColour
 )
 
 // The bit positions of each channel in a packed colour.

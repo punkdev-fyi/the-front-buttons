@@ -107,7 +107,9 @@ With it off:
 | Escape | Clears a search, or closes what is open |
 
 - On Windows, Ctrl takes the place of Command.
-- **MUST** offer light and dark with a switch, kept in the browser.
+- **MUST** offer light and dark with a switch, kept in the browser. Dark takes its page,
+  text, rules and two of its accents from the Thyme theme
+  ([SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md), section 9).
 - **MUST** follow the system's setting for reduced motion.
 
 It has not been checked with a screen reader.

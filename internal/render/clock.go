@@ -5,13 +5,14 @@ import (
 	"image/color"
 	"image/draw"
 
+	thyme "github.com/punkdev-fyi/thyme-theme"
 	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
 )
 
-// Clock keys, in the look of Thyme, the author's clock, taken from its theme
-// (internal/theme/theme.go there): its panel's navy, its time's pink, and the
-// dimmer pink of its zone labels, so the eye reads the times first; and its
+// Clock keys, in the look of Thyme, the author's clock, taken from its theme's
+// module: its panel's navy, its time's pink, and the dimmer pink of its zone
+// labels, so the eye reads the times first; and its
 // typeface, JetBrains Mono Regular. A time is drawn a figure to a key, each
 // pair drawn towards each other with a small colon after the hours and
 // minutes, so six keys in a row read as 15:31:42; an icon takes the time's
@@ -19,7 +20,7 @@ import (
 const (
 	clockBackgroundPacked = thymePanelPacked
 	clockForegroundPacked = thymeTextPacked
-	clockLabelPacked      = 0xd583d7
+	clockLabelPacked      = thyme.DimText
 	// clockDatePacked is Thyme's date, a clear step dimmer than the time.
 	clockDatePacked = 0xe48be6
 	// clockDateInsetHundredths is how far a date part and its word sit in

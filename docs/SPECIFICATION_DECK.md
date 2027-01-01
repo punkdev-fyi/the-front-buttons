@@ -86,7 +86,8 @@ An app screen is a page of one application's keys: a page that names an
 - **MUST** tick both clocks each second.
 - **MUST** keep the dashboard open until a key is pressed, the configuration reloads
   or the deck goes.
-- **MUST** draw the clocks in the look of Thyme, the author's clock: pink JetBrains
+- **MUST** draw the clocks in the look of Thyme, the author's clock, with its theme's
+  colours ([SPECIFICATION_SYSTEM.md](SPECIFICATION_SYSTEM.md), section 9): pink JetBrains
   Mono figures on navy, each pair drawn towards each other, with a small colon
   after the hours and the minutes. The typeface is named because matching
   Thyme's look is the requirement.
