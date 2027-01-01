@@ -4,10 +4,10 @@ schema_version: 1
 pages:
   - name: Morning
     keys:
-      - {row: 0, column: 0, kind: open_application, parameters: {application: com.example.mossmail, label: Mossmail, use_app_icon: true, show_notifications: true}}
-      - {row: 0, column: 1, kind: open_application, parameters: {application: com.example.pondchat, label: Pondchat, use_app_icon: true, show_notifications: true}}
-      - {row: 0, column: 2, kind: open_application, parameters: {application: com.example.inkpot, label: Inkpot, use_app_icon: true}}
-      - {row: 0, column: 3, kind: open_application, parameters: {application: com.example.crumbly, label: Crumbly, use_app_icon: true}}
+      - {row: 0, column: 0, kind: page_marker, parameters: {}}
+      - {row: 0, column: 1, kind: open_application, parameters: {application: com.example.mossmail, label: Mossmail, use_app_icon: true, app_screen: true, show_notifications: true}}
+      - {row: 0, column: 2, kind: open_application, parameters: {application: com.example.pondchat, label: Pondchat, use_app_icon: true, app_screen: true, show_notifications: true}}
+      - {row: 0, column: 3, kind: open_application, parameters: {application: com.example.inkpot, label: Inkpot, use_app_icon: true}}
       - {row: 0, column: 4, kind: open_url, parameters: {url: "https://tickets.example", label: Tickets, icon: ticket, background: "#31436b"}}
       - {row: 0, column: 5, kind: open_url, parameters: {url: "https://calendar.example", label: Calendar, icon: calendar, background: "#31436b"}}
       - {row: 0, column: 6, kind: spotify_album, parameters: {label: Music}}
@@ -28,8 +28,10 @@ pages:
       - {row: 2, column: 5, kind: open_url, parameters: {url: "https://weather.example", label: Weather, icon: cloud, background: "#31436b"}}
       - {row: 2, column: 6, kind: brightness, parameters: {level: 30, icon: brightness-half}}
       - {row: 2, column: 7, kind: deck_off, parameters: {icon: moon}}
-      - {row: 3, column: 3, kind: page_marker, parameters: {}}
   - name: Evening
+    keys:
+      - {row: 0, column: 0, kind: page_marker, parameters: {}}
+  - name: Weekend
     keys:
       - {row: 0, column: 0, kind: page_marker, parameters: {}}
   - name: Teapot
@@ -47,3 +49,11 @@ pages:
       - {row: 2, column: 0, kind: press_shortcut, parameters: {key: K, command: true, label: Commit, icon: git-commit, background: "#5b3a6e"}}
       - {row: 2, column: 1, kind: press_shortcut, parameters: {key: B, shift: true, label: Branches, icon: git-branch, background: "#5b3a6e"}}
       - {row: 2, column: 2, kind: press_shortcut, parameters: {key: F12, alt: true, label: Terminal, icon: terminal-2, background: "#3a3d52"}}
+  - name: Mossmail
+    application: com.example.mossmail
+    keys:
+      - {row: 0, column: 1, kind: press_shortcut, parameters: {key: N, command: true, label: New, icon: pencil, background: "#2b5c8a"}}
+  - name: Pondchat
+    application: com.example.pondchat
+    keys:
+      - {row: 0, column: 1, kind: press_shortcut, parameters: {key: N, command: true, label: New, icon: pencil, background: "#2b5c8a"}}

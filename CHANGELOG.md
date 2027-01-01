@@ -9,8 +9,9 @@ code since the previous tag, and which author gates were cleared at which commit
 
 ### Added
 
-- The README shows an app's key held and the deck changing to that app's keys, with
-  invented apps, repositories, badges and music. `scripts/record-demo.sh`, or
+- The README shows an app's key held and the deck changing to that app's keys, then
+  the page key held for the page dashboard, with invented apps, pages, repositories,
+  badges and music. `scripts/record-demo.sh`, or
   `mise run demo`, makes it again.
 
 ### Changed

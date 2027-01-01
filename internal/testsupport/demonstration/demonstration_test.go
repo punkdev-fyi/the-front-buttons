@@ -30,9 +30,9 @@ const (
 	fewestBarSteps = 5
 )
 
-// TestRecord_ShowsTheHoldTheAppsKeysAndTheWayBack runs the daemon through the
+// TestRecord_ShowsTheAppsKeysTheDashboardAndTheWayBack runs the daemon through the
 // story, checks the deck showed it, and writes the animation.
-func TestRecord_ShowsTheHoldTheAppsKeysAndTheWayBack(t *testing.T) {
+func TestRecord_ShowsTheAppsKeysTheDashboardAndTheWayBack(t *testing.T) {
 	t.Parallel()
 
 	recording := demonstration.Record(t)
@@ -62,29 +62,62 @@ func TestRecord_ShowsTheHoldTheAppsKeysAndTheWayBack(t *testing.T) {
 	assertShortSmallAndRepeats(t, output)
 }
 
-// assertHeldThenChanged wants the held key alone to change, its bar filling,
-// and then the whole deck.
+// assertHeldThenChanged wants two holds, each with its bar filling before the
+// whole deck changes and then comes back: the app's key, to the app's keys, and
+// the page marker, to the page dashboard, which keeps the marker top left.
 func assertHeldThenChanged(t *testing.T, moments []demonstration.Moment) {
 	t.Helper()
 
-	held := map[string]bool{}
-	deckChanged := false
+	main := moments[0]
+	opened := openedByHolding(moments)
+
+	if want := []int{demonstration.HeldKey, demonstration.MarkerKey}; !slices.Equal(opened.keys, want) {
+		t.Fatalf("want the deck changed by holding keys %v in turn, got %v", want, opened.keys)
+	}
+
+	markerKept := func(moment demonstration.Moment) bool {
+		return !slices.Contains(changedKeys(main, moment), demonstration.MarkerKey)
+	}
+
+	if markerKept(opened.last[0]) {
+		t.Error("want the app's icon top left on the app's keys, got the page marker")
+	}
+
+	if !markerKept(opened.last[1]) {
+		t.Error("want the page marker top left on the dashboard")
+	}
+}
+
+// openings are the keys whose holds changed the whole deck, and what it last
+// showed each time before coming back.
+type openings struct {
+	keys []int
+	last []demonstration.Moment
+}
+
+func openedByHolding(moments []demonstration.Moment) openings {
+	opened := openings{keys: nil, last: nil}
+	pictures := map[string]bool{}
+	heldKey, away := -1, false
 
 	for _, moment := range moments {
 		changed := changedKeys(moments[0], moment)
 
 		switch {
 		case len(changed) == 0:
-		case slices.Equal(changed, []int{demonstration.HeldKey}):
-			held[string(moment.Keys[demonstration.HeldKey].Pix)] = true
-		case len(held) >= fewestBarSteps:
-			deckChanged = true
+			pictures, away = map[string]bool{}, false
+		case len(changed) == 1:
+			heldKey, away = changed[0], false
+			pictures[string(moment.Keys[heldKey].Pix)] = true
+		case away:
+			opened.last[len(opened.last)-1] = moment
+		case len(pictures) >= fewestBarSteps:
+			opened.keys, opened.last = append(opened.keys, heldKey), append(opened.last, moment)
+			pictures, away = map[string]bool{}, true
 		}
 	}
 
-	if !deckChanged {
-		t.Errorf("want the held key drawn with its bar filling, then the app's keys; got %d pictures of the key", len(held))
-	}
+	return opened
 }
 
 // changedKeys are the keys that look different in two moments.

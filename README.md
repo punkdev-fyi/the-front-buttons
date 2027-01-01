@@ -7,11 +7,11 @@ This is for the lions living in the wiry frames of my peripherals' bodies
 Your Elgato Stream Deck XL, driven straight over USB by one small Go daemon,
 with no Elgato software. Set it up from a web editor on your own machine.
 
-![A Stream Deck XL shows a main page of apps, links, build results and music. The key for an app called Teapot is held, a pink bar fills along it, and the whole deck changes to Teapot's own keys, such as Run, Debug and Commit. Pressing Teapot's icon, top left, brings the main page back](docs/images/the-front-buttons-demo.gif)
+![A Stream Deck XL shows a main page of apps, links, build results and music. The key for an app called Teapot is held, a pink bar fills along it, and the whole deck changes to Teapot's own keys, such as Run, Debug and Commit. Pressing Teapot's icon, top left, brings the main page back. Then the Page 1 key, top left, is held, and the deck shows the time, every page and every app with keys of its own, until Page 1 is pressed again](docs/images/the-front-buttons-demo.gif)
 
-*A demonstration with invented apps, repositories, badges and music. The keys and
-what they do are the program's own; the deck around them, the touch and the
-captions are drawn.*
+*A demonstration with invented apps, pages, repositories, badges and music, at an
+invented time. The keys and what they do are the program's own; the deck around
+them, the touch and the captions are drawn.*
 
 - **Keys that do things:** open sites and apps, send shortcuts, show GitHub
   Actions runs, play Spotify, dim the deck, and more.

@@ -36,7 +36,6 @@ func inventedApplications() map[string]inventedApplication {
 		"com.example.mossmail": {glyph: "mail", colour: 0x2f7d5b},
 		"com.example.pondchat": {glyph: "message-circle", colour: 0x1f6585},
 		"com.example.inkpot":   {glyph: "feather", colour: 0x6a4bb0},
-		"com.example.crumbly":  {glyph: "cookie", colour: 0x8a5a1f},
 		HeldApplication:        {glyph: "teapot", colour: 0xa8431f},
 	}
 }

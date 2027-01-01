@@ -28,10 +28,11 @@ import (
 var configurationFile []byte
 
 // The keys the story presses, counted from the top left along each row: the
-// application's key, and its icon on its own keys.
+// application's key, and the page marker, where the application's icon is on its
+// own keys.
 const (
 	HeldKey   = 11
-	returnKey = 0
+	MarkerKey = 0
 	noKey     = -1
 )
 
@@ -82,8 +83,8 @@ func Record(t *testing.T) Recording {
 	return recording
 }
 
-// play holds the application's key until the deck shows its keys, then presses
-// its icon to go back.
+// play holds the application's key until the deck shows its keys and presses its
+// icon to go back, then does the same with the page marker and the dashboard.
 //
 //nolint:mnd // the story: each number is how long a part of it lasts, said once
 func play(t *testing.T) Recording {
@@ -92,6 +93,12 @@ func play(t *testing.T) Recording {
 	model := deck.Models()[0]
 	device := testsupport.NewDeckDeviceTestDouble(model)
 	launches := testsupport.NewLaunchRecorder()
+
+	// The dashboard shows the local time, so the story is told at the same one
+	// wherever it is made.
+	morning := time.Date(2027, time.January, 4, 9, 41, 0, 0, time.Local) //nolint:gosmopolitan // what the dashboard shows
+	time.Sleep(time.Until(morning))
+
 	stop := startDaemon(t, model, device, launches)
 	stage := &stage{
 		device: device, model: model, read: 0, payloads: map[int][]byte{},
@@ -104,23 +111,37 @@ func play(t *testing.T) Recording {
 		holding   = "Hold an app's key"
 		switched  = "The deck changes to that app's keys"
 		returning = "Press its icon, top left, to go back"
+		marking   = "Hold the page key"
+		zoomed    = "Every page and app at once"
+		leaving   = "Press it again to go back"
 	)
 
-	stage.show(t, 2200*time.Millisecond, noKey, "Your main page")
-	stage.show(t, 900*time.Millisecond, noKey, holding)
+	stage.show(t, 1600*time.Millisecond, noKey, "Your main page")
+	stage.show(t, 700*time.Millisecond, noKey, holding)
 	device.PressKeys(HeldKey)
 	stage.show(t, 500*time.Millisecond, HeldKey, holding)
-	stage.show(t, 400*time.Millisecond, HeldKey, switched)
+	stage.show(t, 300*time.Millisecond, HeldKey, switched)
 	device.PressKeys()
-	stage.show(t, 2800*time.Millisecond, noKey, switched)
-	stage.show(t, 900*time.Millisecond, noKey, returning)
-	// The deck goes back the moment the icon is pressed, so the touch is shown
-	// resting on it first.
-	stage.show(t, 500*time.Millisecond, returnKey, returning)
-	device.PressKeys(returnKey)
-	stage.show(t, 200*time.Millisecond, returnKey, returning)
+	stage.show(t, 2100*time.Millisecond, noKey, switched)
+	stage.show(t, 700*time.Millisecond, noKey, returning)
+	// The deck goes back the moment a top left key is pressed, so the touch is
+	// shown resting on it first.
+	stage.show(t, 400*time.Millisecond, MarkerKey, returning)
+	device.PressKeys(MarkerKey)
+	stage.show(t, 200*time.Millisecond, MarkerKey, returning)
 	device.PressKeys()
-	stage.show(t, 1800*time.Millisecond, noKey, "And you are back")
+	stage.show(t, 1300*time.Millisecond, noKey, marking)
+	device.PressKeys(MarkerKey)
+	stage.show(t, 500*time.Millisecond, MarkerKey, marking)
+	stage.show(t, 300*time.Millisecond, MarkerKey, zoomed)
+	device.PressKeys()
+	stage.show(t, 2600*time.Millisecond, noKey, zoomed)
+	stage.show(t, 700*time.Millisecond, noKey, leaving)
+	stage.show(t, 400*time.Millisecond, MarkerKey, leaving)
+	device.PressKeys(MarkerKey)
+	stage.show(t, 200*time.Millisecond, MarkerKey, leaving)
+	device.PressKeys()
+	stage.show(t, 1300*time.Millisecond, noKey, "And you are back")
 	stop()
 
 	return Recording{Moments: stage.moments, Launched: launches.Launched()}
